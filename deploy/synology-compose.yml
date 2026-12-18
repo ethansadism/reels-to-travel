@@ -1,0 +1,34 @@
+# Synology Container Manager「專案」用：不需要 git、不用上傳檔案。
+# 容器啟動時從 GitHub 抓最新的 server.js 和 index.html，所以更新網站只要在 Container Manager 重新啟動專案。
+# 用法：Container Manager → 專案 → 新增 → 路徑選一個資料夾（例如 /docker/reels-to-travel）→ 建立 docker-compose.yml → 貼上這份。
+services:
+  app:
+    image: node:22-alpine
+    restart: unless-stopped
+    environment:
+      BRANCH: main
+      INVITE_CODE: tainan2027
+      ADMIN_USERS: ethan
+      DATA_DIR: /data
+      NODE_NO_WARNINGS: "1"
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        RAW=https://raw.githubusercontent.com/ethansadism/reels-to-travel/$$BRANCH
+        mkdir -p /app/public && cd /app
+        wget -qO server.js "$$RAW/server.js"
+        wget -qO public/index.html "$$RAW/public/index.html"
+        exec node server.js
+    volumes:
+      - ./data:/data
+    ports:
+      - "3000:3000"
+
+  # 免設定路由器的公開網址（https://xxxx.trycloudflare.com，看這個容器的日誌）
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://app:3000
+    depends_on: [app]
