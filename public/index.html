@@ -12,12 +12,13 @@
 <style>
 :root{
 color-scheme:light dark;
+--nav-h:56px;
 --bg:#f5efe3; --surface:#fffdf8; --surface2:#f1eadd; --ink:#22332c; --ink2:#5d6f63;
 --line:#ddd2bd; --accent:#b4552d; --accent-ink:#fffaf2; --teal:#1e4d43; --teal-ink:#fff; --teal-soft:#e3ece2;
 --warn-bg:#f3ead2; --warn-ink:#7c6420; --warn-line:#d9c48c;
 --bad-bg:#f3e3d8; --bad-ink:#8a4a2b; --bad-line:#d9b294;
 --chip:#eee5d2; --shadow:0 1px 2px rgba(60,48,25,.07),0 4px 12px rgba(60,48,25,.05);
---bar:#22332c; --bar-ink:#f5efe3; --mapunv:#8f6710; --hero:#1e4d43; --hero-ink:#f5efe3; --hero-sub:#d8ddc9;
+--mapunv:#8f6710; --hero:#1e4d43; --hero-ink:#f5efe3; --hero-sub:#d8ddc9;
 --r-sm:10px; --r:14px; --r-lg:18px;
 --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
 }
@@ -29,51 +30,63 @@ color-scheme:light dark;
 --warn-bg:#38301c; --warn-ink:#dfc584; --warn-line:#66582e;
 --bad-bg:#3a2a20; --bad-ink:#dfa583; --bad-line:#6b4a33;
 --chip:#2c362e; --shadow:0 1px 3px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);
---bar:#ece5d3; --bar-ink:#1d2620; --mapunv:#dcb968; --hero:#16211c; --hero-sub:#b9c3b0;
+--mapunv:#dcb968; --hero:#16211c; --hero-sub:#b9c3b0;
 }
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:120px;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav-h) + 90px);-webkit-text-size-adjust:100%}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{
 margin:0; background:var(--bg); color:var(--ink);
 font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
-line-height:1.65; padding-bottom:calc(96px + env(safe-area-inset-bottom,0px));
+line-height:1.65; padding-bottom:env(safe-area-inset-bottom,0px);
 }
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button,[role="button"],select,summary,input:not([type="checkbox"]){min-height:2.5rem}
 button{font-family:inherit}
 a{color:var(--teal)}
 h1,h2,h3{text-wrap:balance}
-.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(14px,4vw,24px)}
+.wrap{max-width:1360px;margin:0 auto;padding:0 clamp(14px,3vw,28px)}
 .hidden{display:none!important}
 
-/* ---- hero ---- */
-header.hero{background:var(--hero);color:var(--hero-ink);padding:clamp(24px,5vw,40px) 0 clamp(18px,3vw,26px);border-bottom:4px solid var(--accent)}
-.hero h1{font-family:var(--serif);font-weight:900;font-size:clamp(1.7rem,5vw,2.7rem);line-height:1.2;margin:0 0 8px;letter-spacing:.02em}
-.hero .sub{margin:0;color:var(--hero-sub);font-size:1rem;max-width:42em;text-wrap:pretty}
-.stats{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.stats li{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:3px 14px;font-size:.88rem;color:var(--hero-ink)}
-.stats b{font-size:1.05rem;margin-right:2px}
+/* ---- top nav ---- */
+.nav{position:sticky;top:0;z-index:50;background:var(--hero);color:var(--hero-ink);border-bottom:1px solid rgba(255,255,255,.14)}
+.nav-in{display:grid;grid-template-columns:auto auto 1fr auto auto;grid-template-areas:"brand tabs . save acct";gap:4px 22px;align-items:center;padding-top:6px;padding-bottom:6px}
+.brand{grid-area:brand;font-family:var(--serif);font-weight:900;font-size:1.2rem;letter-spacing:.02em;white-space:nowrap}
+.navtabs{grid-area:tabs;display:flex;gap:2px}
+.navtab{background:none;border:0;border-bottom:3px solid transparent;color:inherit;opacity:.72;padding:4px 16px;font-size:1rem;font-weight:700;cursor:pointer;min-height:2.75rem;display:inline-flex;gap:6px;align-items:center}
+.navtab:hover{opacity:1}
+.navtab[aria-selected="true"]{opacity:1;border-bottom-color:var(--accent)}
+.tabn{background:var(--accent);color:var(--accent-ink);border-radius:999px;font-size:.72rem;padding:0 7px;line-height:1.5}
+.tabn:empty{display:none}
+.savebox{grid-area:save;display:flex;gap:12px;align-items:center}
+.count{font-weight:700;white-space:nowrap;font-size:.95rem}
+.acct{grid-area:acct;display:flex;gap:2px;align-items:center;min-width:0}
+.who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:10em}
+.linkbtn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:0 6px;min-height:2.5rem}
+.vstatus{margin:0;padding-bottom:8px;font-size:.88rem;font-weight:700;line-height:1.4;color:#ffd9c8}
+.vstatus:empty{display:none}
+.vstatus.err{color:#ffa58f}
 
-/* ---- how-to ---- */
-.howto{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
-.howto li{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow)}
-.howto .n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:.85rem;margin-top:1px}
-.howto p{margin:0;font-size:.9rem;color:var(--ink2);text-wrap:pretty}
-.howto b{color:var(--ink)}
+/* ---- hero ---- */
+header.hero{background:var(--hero);color:var(--hero-ink);padding:clamp(20px,4vw,34px) 0 clamp(20px,3vw,28px);border-bottom:4px solid var(--accent)}
+.hero h1{font-family:var(--serif);font-weight:900;font-size:clamp(2.2rem,6.5vw,3.6rem);line-height:1.15;margin:0 0 12px;letter-spacing:.02em}
+.hero .sub{margin:0;color:var(--hero-sub);font-size:clamp(1.1rem,2.4vw,1.3rem);line-height:1.6;max-width:36em;text-wrap:pretty}
+.howto{list-style:none;margin:20px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 10px}
+.howto li{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:5px 16px 5px 6px;font-size:1rem;font-weight:500}
+.howto .n{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:.85rem}
 
 /* ---- sections ---- */
-section{margin-top:clamp(28px,5vw,44px)}
-h2.sec{font-family:var(--serif);font-size:clamp(1.25rem,3vw,1.5rem);line-height:1.3;margin:0 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-h2.sec .cnt{font-family:inherit;font-size:.85rem;color:var(--ink2);font-weight:400}
-.secdesc{color:var(--ink2);font-size:.92rem;margin:0 0 14px;max-width:46em;text-wrap:pretty}
-.legend{display:inline-flex;gap:4px;align-items:center;vertical-align:-3px}
+section{margin-top:clamp(24px,4vw,40px)}
+h2.sec{font-family:var(--serif);font-size:clamp(1.4rem,3.2vw,1.75rem);line-height:1.3;margin:0 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+h2.sec .cnt{font-family:inherit;font-size:.9rem;color:var(--ink2);font-weight:400}
+.secdesc{color:var(--ink2);font-size:.95rem;margin:0 0 14px;max-width:46em;text-wrap:pretty}
+.legend{display:inline-flex;gap:3px;align-items:center;vertical-align:-3px;font-weight:700}
 .legend svg{width:15px;height:15px}
 .legend.ok{color:var(--teal)}.legend.unv{color:var(--mapunv)}
 
 /* ---- toolbar ---- */
-.toolbar{position:sticky;top:0;z-index:20;background:var(--bg);margin:0 calc(-1*clamp(14px,4vw,24px)) 14px;padding:10px clamp(14px,4vw,24px) 10px;border-bottom:1px solid var(--line)}
+.toolbar{position:sticky;top:var(--nav-h);z-index:20;background:var(--bg);margin:0 calc(-1*clamp(14px,3vw,28px)) 14px;padding:10px clamp(14px,3vw,28px);border-bottom:1px solid var(--line)}
 .toolbar input[type="search"]{
 display:block;width:100%;padding:8px 16px;border:1px solid var(--line);border-radius:999px;
 background:var(--surface);color:var(--ink);font:inherit;font-size:.95rem;min-height:2.5rem;
@@ -86,16 +99,20 @@ border-radius:999px;padding:4px 16px;font-size:.88rem;cursor:pointer;min-height:
 }
 .fbtn[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
 .shown{margin-left:auto;flex:none;font-size:.82rem;color:var(--ink2);padding-left:8px;white-space:nowrap}
+.postsbtn{flex:none;border-style:dashed}
 
 /* ---- cards ---- */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;align-items:start}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:780px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{
 position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
-display:flex;flex-direction:column;gap:8px;padding:14px 14px 12px;transition:border-color .15s,background-color .15s;
+display:flex;flex-direction:column;gap:8px;padding:14px 14px 12px;overflow:hidden;transition:border-color .15s,background-color .15s;
 }
 .card.selected{border-color:var(--teal);background:color-mix(in srgb,var(--teal-soft) 55%,var(--surface))}
 .chead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
-.card h3{font-family:var(--serif);font-size:1.08rem;line-height:1.4;margin:1px 0 0;overflow-wrap:anywhere}
+.card h3{font-family:var(--serif);font-size:1.1rem;line-height:1.4;margin:1px 0 0;overflow-wrap:anywhere}
 .pick{
 flex:none;display:inline-flex;align-items:center;gap:5px;min-height:2.25rem;padding:3px 12px 3px 9px;
 border-radius:999px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink2);
@@ -121,33 +138,36 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .votecount{margin-left:auto;font-size:.82rem;font-weight:700;color:var(--teal)}
 .votecount:empty{display:none}
 
-/* ---- source posts (collapsed by default) ---- */
-.src{border-top:1px dashed var(--line);margin-top:2px;padding-top:6px}
-.src summary{cursor:pointer;font-size:.85rem;color:var(--teal);font-weight:500;list-style:none;display:flex;align-items:center;gap:6px;min-height:2.25rem;border-radius:6px}
-.src summary::-webkit-details-marker{display:none}
-.src summary::before{content:"▸";font-size:.8rem;transition:rotate .15s}
-.src[open] summary::before{rotate:90deg}
-.embeds{display:grid;gap:12px;margin-top:6px;max-height:min(520px,72vh);overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y proximity}
-.embed{scroll-snap-align:start}
-.embedbox{border-radius:var(--r-sm);overflow:hidden;background:var(--surface2);height:400px}
-.embedbox iframe{width:100%;height:100%;border:0;display:block}
-.origlink{font-size:.8rem;display:inline-block;padding:4px 0 2px}
+/* ---- source embeds: flush with the card edges, no inner box ---- */
+.src{margin:auto -14px -12px;border-top:1px solid var(--line)}
+.embedbox{background:var(--surface2);height:520px}
+.embedbox iframe{width:100%;height:100%;border:0;display:block;color-scheme:light}
+.srcmore{padding:0 14px}
+.srcmore summary{cursor:pointer;font-size:.85rem;color:var(--teal);font-weight:500;display:flex;align-items:center;min-height:2.5rem}
+.srcmore .embedbox{margin:0 -14px}
+.origlink{font-size:.8rem;display:inline-block;padding:6px 14px 4px}
+.srcmore .origlink{padding-left:0}
 
-/* ---- vote bar ---- */
-.votebar{
-position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bar);color:var(--bar-ink);
-padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 18px rgba(0,0,0,.2);
+/* ---- source-post drawer ---- */
+.drawer{
+position:fixed;top:var(--nav-h);right:0;bottom:0;z-index:45;width:min(400px,92vw);background:var(--surface);color:var(--ink);
+border-left:1px solid var(--line);box-shadow:-10px 0 28px rgba(0,0,0,.2);display:flex;flex-direction:column;
+transform:translateX(100%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s;
 }
-.votebar .inner{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
-.votebar .acct{display:flex;gap:4px;align-items:center;min-width:0}
-.who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:12em}
-.linkbtn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:0 6px;min-height:2.5rem}
-.votebar .count{font-weight:700;white-space:nowrap;font-size:.95rem}
-.votebar #submitBtn{margin-left:auto}
-.vstatus{flex:1 1 100%;order:3;font-size:.85rem;font-weight:700;margin:0;line-height:1.4}
-.vstatus:empty{display:none}
-.vstatus.err{color:#ffa58f}
-@media (prefers-color-scheme: dark){.vstatus.err{color:#a83c1c}}
+.drawer.open{transform:none;visibility:visible;transition:transform .2s ease,visibility 0s}
+@media (prefers-reduced-motion:reduce){.drawer,.drawer.open{transition:none}}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dhead h2{font-family:var(--serif);font-size:1.15rem;margin:0}
+.dclose{background:none;border:1px solid var(--line);border-radius:999px;color:var(--ink);cursor:pointer;padding:2px 14px;min-height:2.25rem}
+.dbody{overflow-y:auto;overscroll-behavior:contain;padding:12px;display:grid;gap:10px;align-content:start}
+.post{background:var(--surface2);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.post .pauthor{font-weight:700;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.post .poutline{font-size:.86rem;color:var(--ink2);margin:4px 0 8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.post .pplaces{display:flex;flex-wrap:wrap;gap:6px}
+.post .pplaces span{background:var(--chip);border-radius:999px;padding:1px 10px;font-size:.78rem}
+.post .origlink{padding-left:0}
+
+/* ---- buttons ---- */
 .btn{
 border:0;border-radius:var(--r-sm);padding:8px 18px;font-weight:700;font-size:.93rem;cursor:pointer;min-height:2.5rem;
 }
@@ -174,18 +194,22 @@ border:0;border-radius:var(--r-sm);padding:8px 18px;font-weight:700;font-size:.9
 .diceout{font-family:var(--serif);font-size:1.25rem;font-weight:900;margin-top:12px;color:var(--accent)}
 .diceout:empty{display:none}
 .empty{color:var(--ink2);font-size:.92rem;padding:10px 0;margin:0}
-
-/* ---- posts ---- */
-.postlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
-.post{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow)}
-.post .pauthor{font-weight:700;font-size:.9rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.post .poutline{font-size:.86rem;color:var(--ink2);margin:4px 0 8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.post .pplaces{display:flex;flex-wrap:wrap;gap:6px}
-.post .pplaces span{background:var(--chip);border-radius:999px;padding:1px 10px;font-size:.78rem}
 footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 
+/* ---- plan board (Trello style) ---- */
+.planbanner{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:var(--r);padding:8px 14px;font-size:.9rem;margin:0 0 14px}
+.board{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:14px;scroll-snap-type:x proximity}
+.col{flex:0 0 min(290px,82vw);scroll-snap-align:start;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r-lg);padding:10px 10px 12px}
+.col.pool{border-color:var(--teal)}
+.col h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--serif);font-size:1.05rem;margin:2px 4px 8px}
+.col h3 small{font-family:inherit;font-size:.78rem;color:var(--ink2);font-weight:400}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 12px;margin-top:8px;box-shadow:var(--shadow)}
+.pcard b{display:block;overflow-wrap:anywhere}
+.pcard span{font-size:.8rem;color:var(--ink2)}
+.pcard .pv{color:var(--teal);font-weight:700}
+.dropzone{border:1.5px dashed var(--line);border-radius:var(--r-sm);padding:18px 12px;text-align:center;color:var(--ink2);font-size:.85rem}
+
 /* ---- auth dialog ---- */
-textarea{width:100%}
 dialog.auth{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);padding:22px;width:min(400px,92vw);box-shadow:var(--shadow);margin:auto}
 dialog.auth::backdrop{background:rgba(0,0,0,.45)}
 dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
@@ -198,40 +222,62 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 .auth .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .auth .hint{font-size:.8rem;color:var(--ink2);margin:6px 0 0}
 
-@media (max-width:560px){
-.votebar .inner{gap:2px 10px}
-.votebar .acct{flex:1 1 100%}
-.votebar .count{flex:1}
-.votebar #submitBtn{margin-left:0}
-.who{max-width:none}
+@media (max-width:720px){
+.nav-in{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"brand acct" "tabs save";gap:0 10px}
+.brand{font-size:1.1rem}
+.acct{justify-self:end}
+.navtab{padding:4px 10px;white-space:nowrap}
+.savebox{gap:8px;justify-self:end}
+.count{font-size:.85rem}
+.savebox .btn{padding:8px 12px}
+.who{max-width:7em}
 .shown{display:none}
+.toolbar{position:static}
 }
 </style>
 </head>
 <body>
 
-<header class="hero">
+<nav class="nav" id="nav">
 <div class="wrap">
-<h1 id="pageTitle">旅遊規劃</h1>
-<p class="sub">這趟台南之旅要去哪幾家，一起投票決定！登入後勾選你想去的地點並儲存，票數即時彙總，得票最高的就會排進行程。</p>
-<ul class="stats" aria-label="統計">
-<li><b id="stPlaces">–</b> 個地點</li>
-<li><b id="stPosts">–</b> 篇收藏貼文</li>
-<li><b id="stVoters">–</b> 人已投票</li>
-</ul>
+<div class="nav-in">
+<span class="brand" id="brandName">旅遊規劃</span>
+<div class="navtabs" role="tablist" aria-label="頁面">
+<button class="navtab" role="tab" id="tabVote" data-view="vote" aria-selected="true">投票</button>
+<button class="navtab" role="tab" id="tabPlan" data-view="plan" aria-selected="false">行程<span class="tabn" id="poolN"></span></button>
+</div>
+<div class="savebox" id="savebox">
+<span class="count" id="selCount">已選 0 個地點</span>
+<button class="btn primary" id="submitBtn">儲存我的投票</button>
+</div>
+<div class="acct">
+<span class="who" id="who">尚未登入</span>
+<button class="linkbtn" id="authBtn">登入／註冊</button>
+<button class="linkbtn hidden" id="adminBtn">管理成員</button>
+<button class="linkbtn hidden" id="logoutBtn">登出</button>
+</div>
+</div>
+<p class="vstatus" id="voteStatus" aria-live="polite"></p>
+</div>
+</nav>
+
+<header class="hero" id="hero">
+<div class="wrap">
+<h1 id="pageTitle">一起投票選景點</h1>
+<p class="sub">勾選你想去的地點，票數會自動統計，得票最高的排進行程。</p>
+<ol class="howto">
+<li><span class="n">1</span>勾選想去的地點</li>
+<li><span class="n">2</span>登入後按「儲存我的投票」</li>
+<li><span class="n">3</span>往下看開票結果</li>
+</ol>
 </div>
 </header>
 
 <main class="wrap">
-<ol class="howto">
-<li><span class="n">1</span><p><b>挑地點</b>　瀏覽下方地點卡，點「想去」勾選；想看影片就展開「來源貼文」。</p></li>
-<li><span class="n">2</span><p><b>登入後儲存</b>　第一次用請按底部「登入／註冊」建立帳號，再按「儲存我的投票」。之後隨時回來改，以最後一次儲存為準。</p></li>
-<li><span class="n">3</span><p><b>即時開票</b>　下方結果會自動彙總所有人的票數與排名，打開頁面就能看到最新狀況。</p></li>
-</ol>
-
+<div id="viewVote">
 <section id="placesSec">
-<h2 class="sec">投票地點</h2>
-<p class="secdesc">每家店各自一張卡、各自投票。地址前的圖示可直接開 Google 地圖：<span class="legend ok"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>綠色</span> 表示地址已確認，<span class="legend unv"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>黃色</span> 表示尚未確認，出發前再核對一下。</p>
+<h2 class="sec">投票地點 <span class="cnt" id="placesCnt"></span></h2>
+<p class="secdesc">點地址可開地圖。<span class="legend ok"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>綠色</span> 已確認，<span class="legend unv"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>黃色</span> 待確認，出發前請再核對。</p>
 <div class="toolbar">
 <input type="search" id="search" placeholder="搜尋地點名稱、地址、貼文內容…" aria-label="搜尋地點" />
 <div class="filters" role="group" aria-label="篩選">
@@ -240,6 +286,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <button class="fbtn" data-filter="check" aria-pressed="false">需確認</button>
 <button class="fbtn" data-filter="multi" aria-pressed="false">來自多店貼文</button>
 <span class="shown" id="shownCnt" aria-live="polite"></span>
+<button class="fbtn postsbtn" id="postsBtn" aria-expanded="false" aria-controls="postsDrawer">來源貼文一覽</button>
 </div>
 </div>
 <div class="grid" id="grid"></div>
@@ -247,41 +294,36 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 </section>
 
 <section id="tallySec">
-<h2 class="sec">即時開票結果 <span class="cnt" id="tallyCnt"></span></h2>
-<p class="secdesc">所有人送出的投票會即時彙總在這裡。每個人只算一份投票，重新儲存會覆蓋自己上一次的選擇。</p>
+<h2 class="sec">開票結果 <span class="cnt" id="tallyCnt"></span></h2>
+<p class="secdesc">每人一份投票，重新儲存會覆蓋上一次的選擇。</p>
 <div class="panel">
 <div id="tally"><p class="empty">正在載入最新票數…</p></div>
 <div class="btnrow">
 <button class="btn tealbtn" id="refreshBtn">重新整理票數</button>
 <button class="btn ghost" id="diceBtn">從最高票中隨機抽一個</button>
+<button class="btn ghost" data-goto="plan">看行程 →</button>
 <span class="toast" id="tallyToast" role="status"></span>
 </div>
 <div class="diceout" id="diceOut" aria-live="polite"></div>
 </div>
 </section>
+</div>
 
-<section id="postsSec">
-<h2 class="sec">來源貼文一覽</h2>
-<p class="secdesc">上面這些地點都來自這些收藏貼文，想看完整介紹可以點進原貼文慢慢挑。</p>
-<div class="postlist" id="postlist"></div>
+<div id="viewPlan" class="hidden">
+<section>
+<h2 class="sec">行程規劃</h2>
+<p class="planbanner">預覽版：左邊「候選池」會依票數列出大家想去的地點，之後由 agent 排進每一天。每日欄位還沒開放。</p>
+<div class="board" id="board"></div>
 </section>
+</div>
 
 <footer>地點與簡介整理自收藏貼文，出發前請以原貼文與地圖資訊為準。</footer>
 </main>
 
-<div class="votebar">
-<div class="inner wrap">
-<div class="acct">
-<span class="who" id="who">尚未登入</span>
-<button class="linkbtn" id="authBtn">登入／註冊</button>
-<button class="linkbtn hidden" id="adminBtn">管理成員</button>
-<button class="linkbtn hidden" id="logoutBtn">登出</button>
-</div>
-<span class="count" id="selCount">已選 0 個地點</span>
-<button class="btn primary" id="submitBtn">儲存我的投票</button>
-<p class="vstatus" id="voteStatus" aria-live="polite"></p>
-</div>
-</div>
+<aside class="drawer" id="postsDrawer" aria-labelledby="drawerTitle">
+<div class="dhead"><h2 id="drawerTitle">來源貼文一覽</h2><button class="dclose" id="drawerClose">關閉</button></div>
+<div class="dbody" id="postlist"></div>
+</aside>
 
 <dialog class="auth" id="adminDlg">
 <h3>管理成員</h3>
@@ -339,9 +381,8 @@ var serverVoters = []; // [{nickname, placeIds}]
 var serverLoaded = false;
 var submitting = false;
 
-document.getElementById('stPlaces').textContent = DATA.places.length;
-document.getElementById('stPosts').textContent = DATA.posts.length;
-document.getElementById('pageTitle').textContent = DATA.region + '旅遊規劃 — 一起投票選景點';
+document.getElementById('brandName').textContent = DATA.region + '旅遊規劃';
+document.getElementById('placesCnt').textContent = '共 ' + DATA.places.length + ' 個地點';
 document.title = DATA.region + '旅遊規劃 — 一起投票選景點';
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -369,12 +410,18 @@ if(pl.map_unverified) badges += '<span class="badge warn">地圖未驗證</span>
 var addr = pl.address? esc(pl.address): '<span class="pending">地址待確認</span>';
 var mapTitle = pl.map_unverified? '在 Google 地圖開啟（地址未確認，請核對）': '在 Google 地圖開啟（地址已確認）';
 var srcHtml = '';
+function embedHtml(p){
+return '<div class="embedbox" data-embed="' + esc(p.embed_url) + '"></div>' +
+'<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">開啟原貼文 ↗</a>';
+}
 if(srcPosts.length){
-srcHtml = '<details class="src"><summary>來源貼文（' + srcPosts.length + '）</summary><div class="embeds">' +
-srcPosts.map(function(p){
-return '<div class="embed"><div class="embedbox" data-embed="' + esc(p.embed_url) + '"></div>' +
-'<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">開啟原貼文 ↗</a></div>';
-}).join('') + '</div></details>';
+// 第一篇直接顯示預覽；同一地點如果有很多篇（例如「地點待確認」），其餘收進摺疊
+srcHtml = '<div class="src">' + embedHtml(srcPosts[0]);
+if(srcPosts.length > 1){
+srcHtml += '<details class="srcmore"><summary>其他 ' + (srcPosts.length - 1) + ' 篇來源貼文</summary>' +
+srcPosts.slice(1).map(embedHtml).join('') + '</details>';
+}
+srcHtml += '</div>';
 }
 var on = !!selected[pl.id];
 html += '<article class="card' + (on? ' selected': '') + '" data-card="' + pl.id + '">' +
@@ -392,19 +439,30 @@ bindCards();
 updateCardCounts();
 }
 
-function loadEmbeds(root){
-var boxes = root.querySelectorAll('.embedbox[data-embed]');
-for(var i=0;i<boxes.length;i++){
-var box = boxes[i];
-if(box.querySelector('iframe')) continue;
+function loadEmbed(box){
+if(box.querySelector('iframe')) return;
 var f = document.createElement('iframe');
 f.src = box.getAttribute('data-embed');
 f.setAttribute('loading','lazy');
+f.setAttribute('scrolling','no'); // 不顯示 iframe 內部捲軸
 f.setAttribute('allowfullscreen','');
 f.title = 'Instagram 貼文';
 box.appendChild(f);
 }
+// Instagram 內嵌會用 postMessage 回報內容高度，照著調整，這樣不會有內部捲軸或多餘空白
+window.addEventListener('message', function(e){
+if(String(e.origin).indexOf('instagram.com') === -1) return;
+var d = e.data;
+if(typeof d === 'string'){ try{ d = JSON.parse(d);}catch(err){ return;} }
+if(!d || d.type !== 'MEASURE' || !d.details || !d.details.height) return;
+var frames = document.querySelectorAll('.embedbox iframe');
+for(var i=0;i<frames.length;i++){
+if(frames[i].contentWindow === e.source){ frames[i].parentNode.style.height = Math.ceil(d.details.height) + 'px'; return;}
 }
+});
+var embedIO = ('IntersectionObserver' in window)? new IntersectionObserver(function(entries){
+entries.forEach(function(en){ if(en.isIntersecting){ loadEmbed(en.target); embedIO.unobserve(en.target);} });
+}, {rootMargin:'800px 0px'}): null;
 
 function bindCards(){
 // 勾選只更新該張卡，不重畫整個列表（以免已展開的貼文被收起、影片重新載入）
@@ -418,10 +476,18 @@ this.closest('.card').classList.toggle('selected', !!selected[id]);
 updateCount();
 });
 }
-// 來源貼文預設收合，展開時才載入 Instagram 內嵌（toggle 事件不冒泡，逐個綁定）
-var srcs = document.querySelectorAll('details.src');
-for(var j=0;j<srcs.length;j++){
-srcs[j].addEventListener('toggle', function(){ if(this.open) loadEmbeds(this);});
+// 捲到附近才載入 Instagram 內嵌；摺疊裡的等展開再載入
+var boxes = document.querySelectorAll('.src > .embedbox[data-embed]');
+for(var j=0;j<boxes.length;j++){
+if(embedIO) embedIO.observe(boxes[j]); else loadEmbed(boxes[j]);
+}
+var mores = document.querySelectorAll('details.srcmore');
+for(var m=0;m<mores.length;m++){
+mores[m].addEventListener('toggle', function(){
+if(!this.open) return;
+var bx = this.querySelectorAll('.embedbox[data-embed]');
+for(var n=0;n<bx.length;n++) loadEmbed(bx[n]);
+});
 }
 }
 
@@ -431,7 +497,7 @@ document.getElementById('selCount').textContent = '已選 ' + n + ' 個地點';
 }
 
 document.getElementById('search').addEventListener('input', renderPlaces);
-var fbtns = document.querySelectorAll('.fbtn');
+var fbtns = document.querySelectorAll('.fbtn[data-filter]');
 for(var i=0;i<fbtns.length;i++){
 fbtns[i].addEventListener('click', function(){
 filter = this.getAttribute('data-filter');
@@ -457,6 +523,7 @@ serverCounts = data.counts || {};
 serverVoters = data.voters || [];
 serverLoaded = true;
 renderLive();
+renderPlan();
 updateCardCounts();
 }
 
@@ -476,7 +543,6 @@ box.innerHTML = '<p class="empty">正在載入最新票數…</p>';
 return;
 }
 cnt.textContent = '共 ' + serverVoters.length + ' 人已投票';
-document.getElementById('stVoters').textContent = serverVoters.length;
 if(!serverVoters.length){
 box.innerHTML = '<p class="empty">目前還沒有人投票 — 登入、勾選地點後按「儲存我的投票」搶頭香。</p>';
 return;
@@ -681,8 +747,67 @@ html += '<div class="post"><div class="pauthor">@' + esc(p.author) + multi + '</
 document.getElementById('postlist').innerHTML = html;
 }
 
+// ---------- 行程（Trello 式看板預覽）：候選池依票數排序，每日欄位之後由 agent 排入 ----------
+function renderPlan(){
+var board = document.getElementById('board');
+var ids = Object.keys(serverCounts).filter(function(id){ return PLACES[id] && serverCounts[id] > 0;});
+ids.sort(function(a,b){ return serverCounts[b] - serverCounts[a] || parseInt(a.slice(1)) - parseInt(b.slice(1));});
+var votersByPlace = {};
+serverVoters.forEach(function(v){ (v.placeIds || []).forEach(function(id){ (votersByPlace[id] = votersByPlace[id] || []).push(v.nickname);});});
+var html = '<div class="col pool"><h3>候選池 <small>' + ids.length + ' 個地點・依票數</small></h3>';
+if(!serverLoaded) html += '<div class="dropzone">正在載入票數…</div>';
+else if(!ids.length) html += '<div class="dropzone">還沒有人投票。到「投票」頁勾選地點後，這裡會出現。</div>';
+ids.forEach(function(id){
+var v = votersByPlace[id] || [];
+html += '<div class="pcard"><b>' + esc(PLACES[id].name) + '</b><span><span class="pv">' + serverCounts[id] + ' 票</span>' + (v.length? '・' + v.map(esc).join('、'): '') + '</span></div>';
+});
+html += '</div>';
+for(var d=1; d<=3; d++){
+html += '<div class="col"><h3>第 ' + d + ' 天 <small>0 個地點</small></h3><div class="dropzone">尚未安排</div></div>';
+}
+board.innerHTML = html;
+document.getElementById('poolN').textContent = ids.length || '';
+}
+
+// ---------- 分頁（#vote / #plan） ----------
+function setView(view, push){
+if(view !== 'plan') view = 'vote';
+document.getElementById('viewVote').classList.toggle('hidden', view !== 'vote');
+document.getElementById('viewPlan').classList.toggle('hidden', view !== 'plan');
+document.getElementById('savebox').classList.toggle('hidden', view !== 'vote');
+document.getElementById('hero').classList.toggle('hidden', view !== 'vote');
+document.getElementById('tabVote').setAttribute('aria-selected', view==='vote'? 'true': 'false');
+document.getElementById('tabPlan').setAttribute('aria-selected', view==='plan'? 'true': 'false');
+if(view !== 'vote') setDrawer(false);
+if(push && location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
+if(push) window.scrollTo(0, 0);
+}
+var navTabs = document.querySelectorAll('[data-view],[data-goto]');
+for(var nt=0; nt<navTabs.length; nt++){
+navTabs[nt].addEventListener('click', function(){ setView(this.getAttribute('data-view') || this.getAttribute('data-goto'), true);});
+}
+window.addEventListener('hashchange', function(){ setView(location.hash.slice(1), false);});
+
+// ---------- 來源貼文側欄 ----------
+function setDrawer(open){
+document.getElementById('postsDrawer').classList.toggle('open', open);
+document.getElementById('postsBtn').setAttribute('aria-expanded', open? 'true': 'false');
+}
+document.getElementById('postsBtn').textContent = '來源貼文一覽（' + DATA.posts.length + '）';
+document.getElementById('postsBtn').addEventListener('click', function(){ setDrawer(!document.getElementById('postsDrawer').classList.contains('open'));});
+document.getElementById('drawerClose').addEventListener('click', function(){ setDrawer(false);});
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape') setDrawer(false);});
+
+// 頂端導覽列高度同步給 CSS（工具列要貼在它下面）
+var navEl = document.getElementById('nav');
+function syncNavH(){ document.documentElement.style.setProperty('--nav-h', navEl.offsetHeight + 'px');}
+syncNavH();
+if('ResizeObserver' in window) new ResizeObserver(syncNavH).observe(navEl); else window.addEventListener('resize', syncNavH);
+
 renderPlaces();
 renderPosts();
+renderPlan();
+setView(location.hash.slice(1), false);
 loadMe();
 loadTotals(false);
 </script>
