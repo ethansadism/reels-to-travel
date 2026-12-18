@@ -1,0 +1,46 @@
+# 用法見 README。
+#   方案 A（DuckDNS + 自動 HTTPS，需在路由器轉 80/443 到 NAS）：
+#     docker compose --profile duckdns up -d --build
+#   方案 B（不用動路由器，拿一個 Cloudflare 臨時網址，每次重啟網址會變）：
+#     docker compose --profile quick up -d --build && docker compose logs cloudflared | grep trycloudflare
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    ports:
+      - "3000:3000"   # 區網內直接用 http://NAS-IP:3000 測試
+
+  caddy:
+    profiles: ["duckdns"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [app]
+
+  duckdns:
+    profiles: ["duckdns"]
+    image: lscr.io/linuxserver/duckdns:latest
+    restart: unless-stopped
+    environment:
+      SUBDOMAINS: ${DUCKDNS_SUBDOMAIN}
+      TOKEN: ${DUCKDNS_TOKEN}
+      TZ: Asia/Taipei
+
+  cloudflared:
+    profiles: ["quick"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://app:3000
+    depends_on: [app]
+
+volumes:
+  caddy_data:
