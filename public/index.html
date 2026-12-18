@@ -274,6 +274,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <div class="acct">
 <span class="who" id="who">尚未登入</span>
 <button class="linkbtn" id="authBtn">登入／註冊</button>
+<button class="linkbtn hidden" id="adminBtn">管理成員</button>
 <button class="linkbtn hidden" id="logoutBtn">登出</button>
 </div>
 <span class="count" id="selCount">已選 0 個地點</span>
@@ -281,6 +282,14 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <p class="vstatus" id="voteStatus" aria-live="polite"></p>
 </div>
 </div>
+
+<dialog class="auth" id="adminDlg">
+<h3>管理成員</h3>
+<p class="hint" style="margin:0 0 8px">幫忘記密碼的朋友設一組新密碼，再私下告訴他。</p>
+<div id="adminList" style="max-height:50vh;overflow:auto"></div>
+<p class="err" id="adminMsg" aria-live="polite"></p>
+<div class="row"><button type="button" class="btn ghost" id="adminClose" style="color:var(--ink)">關閉</button></div>
+</dialog>
 
 <dialog class="auth" id="authDlg">
 <form id="authForm" method="dialog" novalidate>
@@ -556,6 +565,7 @@ me = user;
 document.getElementById('who').textContent = me? ('嗨，' + me.displayName): '尚未登入';
 document.getElementById('authBtn').classList.toggle('hidden', !!me);
 document.getElementById('logoutBtn').classList.toggle('hidden', !me);
+document.getElementById('adminBtn').classList.toggle('hidden', !(me && me.isAdmin));
 if(votes){
 selected = {};
 votes.forEach(function(id){ if(PLACES[id]) selected[id] = true;});
@@ -611,10 +621,38 @@ setVoteStatus(merged.length > (data.myVotes||[]).length? '已登入！記得按�
 document.getElementById('logoutBtn').addEventListener('click', function(){
 api('POST','/api/logout').then(function(){ setMe(null, []); setVoteStatus('已登出', false);});
 });
+var adminDlg = document.getElementById('adminDlg');
+function renderAdmin(users){
+var box = document.getElementById('adminList');
+box.innerHTML = users.map(function(u){
+return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">' +
+'<span style="flex:1"><b>' + esc(u.displayName) + '</b> <span class="pid">@' + esc(u.username) + '</span></span>' +
+'<button type="button" class="btn ghost" style="color:var(--ink);padding:4px 10px;min-height:2rem" data-reset="' + esc(u.username) + '">重設密碼</button></div>';
+}).join('') || '<p class="empty">還沒有成員</p>';
+var bs = box.querySelectorAll('[data-reset]');
+for(var i=0;i<bs.length;i++) bs[i].addEventListener('click', function(){
+var name = this.getAttribute('data-reset');
+var np = window.prompt('幫 ' + name + ' 設定新密碼（至少 4 個字）');
+if(!np) return;
+api('POST','/api/admin/reset-password',{username:name,newPassword:np}).then(function(d){
+document.getElementById('adminMsg').textContent = d.ok? ('已重設 ' + name + ' 的密碼'): (d.error || '失敗');
+});
+});
+}
+document.getElementById('adminBtn').addEventListener('click', function(){
+document.getElementById('adminMsg').textContent = '';
+api('GET','/api/admin/users').then(function(d){
+if(!d.ok){ setVoteStatus(d.error || '無法載入成員', true); return;}
+renderAdmin(d.users);
+if(typeof adminDlg.showModal === 'function') adminDlg.showModal(); else adminDlg.setAttribute('open','');
+});
+});
+document.getElementById('adminClose').addEventListener('click', function(){ adminDlg.close();});
 function loadMe(){
 api('GET','/api/me').then(function(data){
 if(!data.ok) return;
 inviteRequired = !!data.inviteRequired;
+var rt = dlg.querySelector('[data-mode="register"]'); if(rt) rt.classList.toggle('hidden', !!data.registrationClosed);
 setMe(data.user, data.user? data.myVotes: null);
 }).catch(function(){});
 }
