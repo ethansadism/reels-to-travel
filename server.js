@@ -11,6 +11,7 @@ const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const INVITE_CODE = process.env.INVITE_CODE || '';           // 註冊要輸入的邀請碼，空字串 = 不需要
 const ADMIN_USERS = (process.env.ADMIN_USERS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const REGISTRATION_CLOSED = process.env.REGISTRATION === 'closed';   // 設成 closed 就完全不能註冊
 const TRIP = process.env.TRIP || 'tainan';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const SESSION_DAYS = 60;
@@ -167,7 +168,7 @@ async function api(req, res, url) {
 
   if (route === 'GET /api/me') {
     const u = currentUser(req);
-    return send(res, 200, { ok: true, user: publicUser(u), myVotes: u ? myVotes(u.id) : [], inviteRequired: !!INVITE_CODE });
+    return send(res, 200, { ok: true, user: publicUser(u), myVotes: u ? myVotes(u.id) : [], inviteRequired: !!INVITE_CODE, registrationClosed: REGISTRATION_CLOSED });
   }
 
   if (route === 'POST /api/register') {
@@ -176,6 +177,7 @@ async function api(req, res, url) {
     const username = String(b.username || '').trim();
     const password = String(b.password || '');
     const displayName = String(b.displayName || '').trim() || username;
+    if (REGISTRATION_CLOSED) return send(res, 403, { ok: false, error: '目前不開放註冊' });
     if (INVITE_CODE && String(b.invite || '').trim() !== INVITE_CODE) { fail(ip); return send(res, 400, { ok: false, error: '邀請碼不對' }); }
     if (!/^[\p{L}\p{N}_.-]{2,20}$/u.test(username)) return send(res, 400, { ok: false, error: '帳號需 2–20 字，可用中英文、數字、_ . -' });
     if (password.length < 4 || password.length > 200) return send(res, 400, { ok: false, error: '密碼至少 4 個字' });

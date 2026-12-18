@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     environment:
       BRANCH: main
-      INVITE_CODE: tainan2027
+      REGISTRATION: closed   # 設成 open 並填 INVITE_CODE 才能讓新朋友註冊
       ADMIN_USERS: ethan
       DATA_DIR: /data
       NODE_NO_WARNINGS: "1"

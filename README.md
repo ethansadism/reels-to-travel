@@ -4,7 +4,7 @@
 
 - 後端：`server.js`，Node 22 內建 `node:sqlite`，**零 npm 套件**。帳號、登入狀態、投票都存在 `data/app.db`。
 - 前端：`public/index.html`（地點資料內嵌在檔案裡的 `var DATA = …`）。
-- 註冊需要邀請碼（`INVITE_CODE`），管理者（`ADMIN_USERS`）可以幫忘記密碼的朋友重設。
+- 註冊需要邀請碼（`INVITE_CODE`）；設 `REGISTRATION=closed` 則完全關閉註冊。管理者（`ADMIN_USERS`）登入後，底部有「管理成員」可以幫忘記密碼的朋友重設密碼。
 
 ## 在 NAS 上架起來
 
