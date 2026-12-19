@@ -209,6 +209,31 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .pcard .pv{color:var(--teal);font-weight:700}
 .dropzone{border:1.5px dashed var(--line);border-radius:var(--r-sm);padding:18px 12px;text-align:center;color:var(--ink2);font-size:.85rem}
 
+/* ---- pages (投票頁) / sync ---- */
+.pagebar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.pchip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 16px;font-size:.92rem;font-weight:700;cursor:pointer;min-height:2.5rem;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pchip[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
+.pchip small{font-weight:400;opacity:.8;margin-left:4px}
+.pchip.bad{border-color:var(--bad-line)}
+.syncbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:.85rem;color:var(--ink2);margin:0 0 12px}
+.smallbtn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:2px 14px;font-size:.85rem;cursor:pointer;min-height:2.25rem}
+.smallbtn:disabled{opacity:.55;cursor:wait}
+.pageerr{background:var(--bad-bg);color:var(--bad-ink);border:1px solid var(--bad-line);border-radius:var(--r);padding:8px 14px;font-size:.88rem;margin:0 0 12px}
+.pagewarn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:var(--r);padding:8px 14px;font-size:.88rem;margin:0 0 12px}
+.badge.tag{background:var(--chip);color:var(--ink2);border-color:transparent;font-weight:500}
+.pctl{display:flex;gap:6px;align-items:center;margin-top:8px}
+.pctl select{flex:1;min-width:0;min-height:2.25rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;font-size:.85rem;padding:0 6px}
+.mini{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:var(--r-sm);min-width:2.25rem;min-height:2.25rem;cursor:pointer;font-size:.9rem;padding:0 8px}
+.pcard[draggable="true"]{cursor:grab}
+.pcard.dragging{opacity:.4}
+.col.dragover{outline:2px dashed var(--teal);outline-offset:-4px}
+.pcard small.pplace{display:block;font-size:.75rem;color:var(--ink2)}
+.sheetrow{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+.sheetrow .sinfo{flex:1;min-width:0;overflow-wrap:anywhere}
+.sheetrow .serr{color:var(--bad-ink);font-weight:700}
+dialog.auth.wide{width:min(660px,94vw);max-height:92vh;overflow:auto}
+.auth textarea{width:100%;min-height:15em;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;font-size:.85rem;line-height:1.55;resize:vertical}
+
 /* ---- auth dialog ---- */
 dialog.auth{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);color:var(--ink);padding:22px;width:min(400px,92vw);box-shadow:var(--shadow);margin:auto}
 dialog.auth::backdrop{background:rgba(0,0,0,.45)}
@@ -218,6 +243,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 .tabs button[aria-selected="true"]{background:var(--teal);border-color:var(--teal);color:var(--teal-ink)}
 .auth label{display:block;font-size:.85rem;color:var(--ink2);margin:10px 0 3px}
 .auth input{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;font-size:1rem}
+.auth .err.okmsg{color:var(--teal)}
 .auth .err{color:var(--bad-ink);font-weight:700;font-size:.88rem;min-height:1.3em;margin:10px 0 0}
 .auth .row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
 .auth .hint{font-size:.8rem;color:var(--ink2);margin:6px 0 0}
@@ -277,6 +303,10 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <div id="viewVote">
 <section id="placesSec">
 <h2 class="sec">投票地點 <span class="cnt" id="placesCnt"></span></h2>
+<div class="pagebar" id="pagebar" role="group" aria-label="投票頁"></div>
+<div class="syncbar" id="syncbar"></div>
+<p class="pageerr hidden" id="pageErr" role="alert"></p>
+<p class="pagewarn hidden" id="pageWarn"></p>
 <p class="secdesc">點地址可開地圖。<span class="legend ok"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>綠色</span> 已確認，<span class="legend unv"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>黃色</span> 待確認，出發前請再核對。</p>
 <div class="toolbar">
 <input type="search" id="search" placeholder="搜尋地點名稱、地址、貼文內容…" aria-label="搜尋地點" />
@@ -312,8 +342,15 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <div id="viewPlan" class="hidden">
 <section>
 <h2 class="sec">行程規劃</h2>
-<p class="planbanner">預覽版：左邊「候選池」會依票數列出大家想去的地點，之後由 agent 排進每一天。每日欄位還沒開放。</p>
+<p class="secdesc">「候選池」列出所選投票頁裡票數大於 0 的地點。所有登入的人共同編輯：用下拉選單或拖曳把地點排進第幾天，再用 ↑↓ 調整當天順序。</p>
+<div class="pagebar" id="planPages" role="group" aria-label="用哪些投票頁排行程"></div>
+<p class="planbanner hidden" id="planLogin">登入後才能編輯行程（也才看得到 Muse 匯入的投票頁）。</p>
 <div class="board" id="board"></div>
+<div class="btnrow">
+<button class="btn ghost" id="addDayBtn">＋ 新增一天</button>
+<button class="btn ghost" id="delDayBtn">－ 刪除最後一天</button>
+<span class="toast" id="planToast" role="status"></span>
+</div>
 </section>
 </div>
 
@@ -324,6 +361,24 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <div class="dhead"><h2 id="drawerTitle">來源貼文一覽</h2><button class="dclose" id="drawerClose">關閉</button></div>
 <div class="dbody" id="postlist"></div>
 </aside>
+
+<dialog class="auth wide" id="syncDlg">
+<h3>匯入 Muse 的表格</h3>
+<p class="hint" style="margin:0 0 4px">① 複製下面的提示詞貼給 Muse　② Muse 建好表格、分享給網站後回傳連結　③ 管理者把連結貼在下面，網站就會把每張工作表變成一個投票頁。</p>
+<label for="promptText">給 Muse 的提示詞</label>
+<textarea id="promptText" readonly></textarea>
+<div class="row" style="justify-content:flex-start;align-items:center"><button type="button" class="btn tealbtn" id="copyPrompt">複製提示詞</button><span class="toast" id="copyToast" role="status"></span></div>
+<div id="addSheetBox">
+<label for="sheetUrl">貼上 Muse 回傳的連結</label>
+<input id="sheetUrl" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…" />
+<div class="row"><button type="button" class="btn primary" id="addSheetBtn">加入並同步</button></div>
+</div>
+<p class="hint" id="addSheetNote">目前只有管理者可以貼上 Sheet 連結。請把 Muse 回傳的連結交給管理者。</p>
+<p class="err" id="syncMsg" aria-live="polite"></p>
+<label>已加入的表格</label>
+<div id="sheetList"></div>
+<div class="row"><button type="button" class="btn tealbtn" id="syncNow">立即同步</button><button type="button" class="btn ghost" id="syncClose" style="color:var(--ink)">關閉</button></div>
+</dialog>
 
 <dialog class="auth" id="adminDlg">
 <h3>管理成員</h3>
@@ -364,7 +419,30 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <script>
 var DATA = {"region":"台南","generated_from":"/home/hatch/workspace/social-saves/index.json","post_count":56,"place_count":51,"multi_place_posts":6,"incomplete_posts":4,"needs_check_places":22,"posts":[{"id":"s1","platform":"instagram","author":"77_____chenn","outline_zh":"゛ 台南抹茶控必喝近期大推飲料🥤 抹茶脆脆鮮奶 ⸝⸝ 近期在台南喝到一家很喜歡的飲料店 看似不起眼 飲料真的還滿厲害的 這次點了抹茶脆脆鮮奶和焙茶脆脆鮮奶 焙茶不苦澀喝起來滿順口的 加入牛奶多了濃郁口感 漸漸融化的焙茶脆脆 甜度不會太高 整體口感意外的讓我很喜歡耶！ 抹茶脆脆鮮奶","url":"https://www.instagram.com/reel/DW81WXEk-zm/","embed_url":"https://www.instagram.com/reel/DW81WXEk-zm/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p34"],"extraction_incomplete":false},{"id":"s2","platform":"instagram","author":"oxygen0301","outline_zh":"台南唯一柔嫩Q彈的豆花 從小吃到大，最喜歡這家豆花 我們南鯤鯓豆花伯第三代開的 每次來都買十杯🥛加豆漿免費 在佳里玄天宮廟口前 豆漿豆花一碗35元豆漿超好喝 豆花、配料 全部自己煮，新鮮好吃。 冬瓜＋紅糖糖水 特別炒過很香 且未豆花 電話：0905813384 時間：15:00～","url":"https://www.instagram.com/reel/DW8O5-bj3V0/","embed_url":"https://www.instagram.com/reel/DW8O5-bj3V0/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s3","platform":"instagram","author":"popdaily","outline_zh":"➠台南小資景點攻略 \\ 不用花大錢也能浪漫約會 / 自帶氛圍的小資景點推薦整理好啦～ 連假台南小旅行絕對不要錯過！ 立刻安排行程吧😍 📷：@pudding910410、@mia09_hair、@duck0311 @imma_pon、@kikiweihsu、@martinzeng2","url":"https://www.instagram.com/p/DWtX_SkGMt5/","embed_url":"https://www.instagram.com/p/DWtX_SkGMt5/embed/","media_kind":"post","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s4","platform":"instagram","author":"linxuan1226","outline_zh":"台南平價學區果汁店 店內有多隻免費貓貓可以撸 果汁們也都很銅板 連下雨天都有不少人來買 老闆是什麼突然抱貓貓出來的npc嗎🤣 店名｜哈囉果汁 地址｜台南市東區東寧路324號 營業時間｜11:30-21:00 電話｜0927 027 477 公休日｜二","url":"https://www.instagram.com/reel/DWYzJU7vLwr/","embed_url":"https://www.instagram.com/reel/DWYzJU7vLwr/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s5","platform":"instagram","author":"tsaibrotherrr","outline_zh":"台南吃不完啊啊啊啊😭🔥 大家還有推什麼好吃的ㄇ 請告訴我我要筆記！！！ （繼續吃）（吃吃吃）","url":"https://www.instagram.com/reel/DWWQAmxiRKl/","embed_url":"https://www.instagram.com/reel/DWWQAmxiRKl/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s6","platform":"instagram","author":"mooqi_eat","outline_zh":"台南 喝過一次就立刻躍升我心中的 Top 3 鮮奶茶！✨ 雖然這家是咖啡專賣店 但最受歡迎的是牛奶冰磚特濃鮮奶茶 從第一口到最後一口 都能感受到濃郁醇厚的奶香 茶味恰到好處地平衡 甜度固定剛好像微糖那樣順口不會膩 這家店低調經營已經九年 若是沒有人分享 我還真的不知道 沒喝過的人","url":"https://www.instagram.com/reel/DWGgbOuD8cq/","embed_url":"https://www.instagram.com/reel/DWGgbOuD8cq/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p36"],"extraction_incomplete":false},{"id":"s7","platform":"instagram","author":"cherrybb_","outline_zh":"鍋燒意麵的模樣 就是小鍋子放在木頭底座上 （是小時候的味道😌 我是專任小姐蔡妍妍 追蹤我 帶你開啟台南生活圈 📍 店家資訊➤ 閒情茗品屋 🏘️台南市南區金華路二段57巷97號 電話：06-2651951 營業時間：早上6點半~晚上6點","url":"https://www.instagram.com/reel/DVvhhxHDWa-/","embed_url":"https://www.instagram.com/reel/DVvhhxHDWa-/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p37"],"extraction_incomplete":false},{"id":"s8","platform":"instagram","author":"kylewu11","outline_zh":"「一杯135元的奶茶」🥤 連田馥甄都連發九篇限動分享！ 📍小仙島 仙味茶專門• @showsento_tainan 🔍台南市中西區府前路一段167號","url":"https://www.instagram.com/reel/DPi_ELIk2w0/","embed_url":"https://www.instagram.com/reel/DPi_ELIk2w0/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p38"],"extraction_incomplete":false},{"id":"s9","platform":"instagram","author":"helen.dailyvibes","outline_zh":"大家留言太熱烈🥹自動回覆機器人罷工💔 如果想快速拿到懶人包，請直接留言「111」直接領取！！！","url":"https://www.instagram.com/reel/DVlwkZTE6Ow/","embed_url":"https://www.instagram.com/reel/DVlwkZTE6Ow/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s10","platform":"instagram","author":"yuanyuanyuan.s","outline_zh":"一生推的牛肉湯愛店🐂🐂 丟蔬果下去熬的頭湯有夠甜有夠好喝 最近剛搬家位子變大的更大舒適 但一樣在海安路附近 真的是每次回台南都想去喝一碗 📍 阿棠牛肉湯｜台南 ✦ 臺南市中西區府前路二段180號 ✦ 𝙤𝙥𝙚𝙣𝙞𝙣𝙜｜11:30－22:00，週一公休 ✦ 只能現場排隊","url":"https://www.instagram.com/reel/DQLSrVuktc5/","embed_url":"https://www.instagram.com/reel/DQLSrVuktc5/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p16"],"extraction_incomplete":false},{"id":"s11","platform":"instagram","author":"woyoo_foodie","outline_zh":"跟你們分享台南深夜老宅貓咖！ 需要鑽進巷弄內從後門進去超隱密呀🥹 提拉米蘇 $160 巴斯克蛋糕 時價 提拉米蘇請一定一定要給他機會！ 屬於大人味的苦甜感 每口都足夠濕潤恰到好處 巴斯克因為草莓季披上一層麻糬皮 其實意外蠻像沒有紅豆餡的草莓大福 本身蛋糕體相當軟心 飲料如果點熱飲","url":"https://www.instagram.com/reel/DTceu0Qksdg/","embed_url":"https://www.instagram.com/reel/DTceu0Qksdg/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s12","platform":"instagram","author":"__wan1","outline_zh":"我最常喝烏巴鮮奶茶$45 賣完的話就其他輪流喝純茶類也好喝！ 📍瑪黑家紅茶專賣店 臺南市中西區忠義路二段133號 一~四 8:00-18:30 五、六 9:00-18:00 (日公休) 0963980511 (有時好像會不定休 我都會先看google營業時間)","url":"https://www.instagram.com/reel/DVJAfX0k5qh/","embed_url":"https://www.instagram.com/reel/DVJAfX0k5qh/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p39"],"extraction_incomplete":false},{"id":"s13","platform":"instagram","author":"foodiefriend.asia","outline_zh":"要去吃・台灣・台南｜關鍵字：美食、必吃、台南一日遊、台南必吃","url":"https://www.instagram.com/reel/C7HIPKDyaR8/","embed_url":"https://www.instagram.com/reel/C7HIPKDyaR8/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s14","platform":"instagram","author":"1544cc.food","outline_zh":"全台唯一的金絲鳥巢布丁🍮🍮 吸睛程度💯💯 標記@朋友轉發一起去吃鳥巢🐦🥚 除了鳥巢布丁🪹還有鳥蛋布丁🪺 看起來有夠浮誇超級吸引人 紮實的軟綿焦糖布丁再搭配濃厚焦糖脆絲有更好吃！不會過於甜膩 糖絲會越來越融化，鳥巢就會越來越矮🤣 視覺跟味覺都好讚🥰🥰","url":"https://www.instagram.com/reel/Cv4brELAV4A/","embed_url":"https://www.instagram.com/reel/Cv4brELAV4A/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p40"],"extraction_incomplete":false},{"id":"s15","platform":"instagram","author":"aby309","outline_zh":"好幾年沒吃燒餅了，一吃圈粉🥹","url":"https://www.instagram.com/reel/DfwJ3uVKcdo/","embed_url":"https://www.instagram.com/reel/DfwJ3uVKcdo/embed/","media_kind":"video","paths":[["旅遊","台灣","台南","玩"],["旅遊","台灣","玩"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s16","platform":"instagram","author":"tainan_ian","outline_zh":"犬控必收！店有超可愛店狗😍 精選台南5間狗狗餐廳🐶 ① Today 🚩台南市中西區三合里忠孝街93巷34號 ② NOTHING but coffee 🚩台南市東區東寧路15巷14號 🚩06-2092087 ③ 陶豆日和精品咖啡 🚩台南市北區東興里小東路307巷8弄16號 🚩095","url":"https://www.instagram.com/reel/DgH5oVRPugF/","embed_url":"https://www.instagram.com/reel/DgH5oVRPugF/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p41"],"extraction_incomplete":false},{"id":"s17","platform":"instagram","author":"conyiscute","outline_zh":"台南的美食到底有多難吃到🥹 六月去台南的時候 跟著在地人推薦的美食清單跑 結果很多都早早賣完 撲空了好多家🥲 下午3點就賣完的豆花 還有沒預訂就吃不到的鹹酥雞 越吃不到就越想吃😤 所以我們決定再快閃台南兩天一夜 因為影片太長了 下集day2還有更多推薦美食💗 大家覺得影片跟平常有","url":"https://www.instagram.com/reel/DfpONH-s8Mw/","embed_url":"https://www.instagram.com/reel/DfpONH-s8Mw/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s18","platform":"instagram","author":"yinnng_0522","outline_zh":"一日獨旅如果不想跑太遠🛵每次都會想去台南 不會很遠之外，好吃 好逛 好玩的一堆！ 而且一天還可以跑很多地方CP值超高！ 收藏了好多口袋名單 正慢慢解鎖🔓 📍 阿輝黑輪 （臺南市南區大林里大林路121號） 📍 仰角舶物 民權店 （臺南市中西區赤嵌里民權路二段78號） 📍 仰角舶物 ","url":"https://www.instagram.com/reel/Dfrm5nwpTSg/","embed_url":"https://www.instagram.com/reel/Dfrm5nwpTSg/embed/","media_kind":"video","paths":[["旅遊","台灣","台南","玩"],["旅遊","台灣","玩"]],"place_ids":["p42"],"extraction_incomplete":false},{"id":"s19","platform":"instagram","author":"xu.6_0913","outline_zh":"如果你問10個觀光客，9個可能不知道？！ 🍽️加熊賀羅宋專賣 (文賢一店)、尚好吃牛肉湯、民德虱目魚粥、連得堂餅家、中華そば 寶來軒、河緯 𩵚魠魚焿 相較中西區、安平相比 北區的觀光客真的少非常多🥰 不過台南北區 可是美食密度高又幾乎是在地人的愛店 像這次吃到的「加熊賀羅宋專賣 ","url":"https://www.instagram.com/reel/Dbu5P0Nz5hV/","embed_url":"https://www.instagram.com/reel/Dbu5P0Nz5hV/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p43"],"extraction_incomplete":false},{"id":"s20","platform":"instagram","author":"pharm_travel.food.life","outline_zh":"❤️‍🔥更多台南必吃、全台食記景點 全部都在👉🏻 @pharm_travel.food.life 滑過不要錯過！記得追蹤唷🤗 這真的是我目前見過最多貓咪的貓咖了！ 不只數量多、品種也很多元～竟然還有溫柔巨人緬因貓😳 第二亮點絕對是：他們家的咖啡～真的是好便宜！！ 喝起來真的有一杯","url":"https://www.instagram.com/reel/DZXWXqUqM_m/","embed_url":"https://www.instagram.com/reel/DZXWXqUqM_m/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p44"],"extraction_incomplete":false},{"id":"s21","platform":"instagram","author":"whate04","outline_zh":"台南至少有超過 300 間牛肉湯店, 而大部分店家的肉源都來自善化 來台南一定要來產地喝看看！","url":"https://www.instagram.com/reel/DZa4ssmTXho/","embed_url":"https://www.instagram.com/reel/DZa4ssmTXho/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p45"],"extraction_incomplete":false},{"id":"s22","platform":"instagram","author":"a775262002","outline_zh":"我不愛吃甜點，對可麗餅也還好 是朋友拉我去排隊我才知道 原來可麗餅可以做到這麼好吃😋 大推這間隱藏在傳統友愛市場的可麗餅專賣店 不會排太久，我蠻快就拿到了😘 聽說最近還新推出了 杜拜巧克力口味，你們趕快去嚐鮮 好吃再跟我說💕 店名：Tomato Crepes 地址：臺南市中西區友","url":"https://www.instagram.com/reel/DcTsIkgvFZB/","embed_url":"https://www.instagram.com/reel/DcTsIkgvFZB/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s23","platform":"instagram","author":"wearekobros","outline_zh":"昨晚下台南找朋友 今天一起床就很想吃這間土魠魚羹 還好今天沒有到很排😍 之前在台南吃過蠻多間名店 目前還是最愛這間 它除了台南甜 還多了一股紅燒香 而且魚肉超好吃 讚讚！！ （店名：公園口土魠魚羹）","url":"https://www.instagram.com/reel/Dbimm6phINI/","embed_url":"https://www.instagram.com/reel/Dbimm6phINI/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s24","platform":"instagram","author":"oxygen0301","outline_zh":"感謝朋友帶路台南佳里🔥銷魂手工麵疙瘩，料多味美，還有「鴨蛋」做的鍋燒意麵也好美味❤️ 價格90元起·湯頭大骨蔬菜熬煮 ↓招牌必點品項↓ 🐷沙茶麵疙瘩 手工限量 醇厚沙茶古早味 愛吃辣的一定要加辣椒粉👍 🐷叻沙鍋燒意麵 濃郁帶檸檬清香 微酸口感好開胃 🐔剝皮辣椒雞鍋 附白飯 雞肉軟","url":"https://www.instagram.com/reel/DYhMuTkv6au/","embed_url":"https://www.instagram.com/reel/DYhMuTkv6au/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s25","platform":"instagram","author":"xu.6_0913","outline_zh":"大家都說台南是美食之都，但真正厲害的根本不是觀光客店！ 🍽️原眼鏡鱔魚意麵、大林牛肉麵店、美鮮牛肉湯、春茶吉苑、炎坤肉燥飯、𩵚魠魚焿.虱目魚焿 台南美食吃都吃不完！ 這次又來台南爆吃一波啦 這次一次分享六家我很愛的平價美食～ 我這次最愛的就是人潮滿滿的 「𩵚魠魚焿.虱目魚焿」 一","url":"https://www.instagram.com/reel/DYUB-2Jzqam/","embed_url":"https://www.instagram.com/reel/DYUB-2Jzqam/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p46"],"extraction_incomplete":false},{"id":"s26","platform":"instagram","author":"oxygen0301","outline_zh":"下營31年好吃 比牛肉還嫩的燻茶鵝😋 提早賣完提早收攤 🌟必點三大天王 🦢燻茶鵝 肉嫩又多汁 🥚燻鵝蛋 香氣很濃超入味 🍢燻茶鵝滷的鴨米血 軟Q超好吃 阿興一六八 電話：0910202188 時間：09:00～19:00（售完提早收） 台南市下營區中興南路336號","url":"https://www.instagram.com/reel/DYNBfQwvDDy/","embed_url":"https://www.instagram.com/reel/DYNBfQwvDDy/embed/","media_kind":"video","paths":[["旅遊","台灣","台南","玩"],["旅遊","台灣","玩"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s27","platform":"instagram","author":"littlenado","outline_zh":"跟著一隻阿圓 一起鬼吃十間 從小吃到大的 經典台南美食 大家影片看完 記得拿著 訂閱阿圓YT頻道的截圖 你這則裡面 看到的所有美食 全部免費請你吃😍🔥 店家資訊： 1.香草亭奇雞排（臺南市中西區郡王里五妃街200號） 2.那個年代杏仁豆腐冰（台南市南區體育路1號） 3.你好，顏值","url":"https://www.instagram.com/reel/DYCcZ3dyy-n/","embed_url":"https://www.instagram.com/reel/DYCcZ3dyy-n/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p47","p48"],"extraction_incomplete":false},{"id":"s28","platform":"instagram","author":"chih.7h","outline_zh":"你們最愛的台南小吃來惹！ 來台南不能不吃的鱔魚意麵 推推我最喜歡的一家給你們💗 城邊真味鱔魚意麵 臺南市東區東門路一段235號 11:30-14:00；16:30-22:00週二公休","url":"https://www.instagram.com/reel/DXopR09k3j3/","embed_url":"https://www.instagram.com/reel/DXopR09k3j3/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p49"],"extraction_incomplete":false},{"id":"s29","platform":"instagram","author":"imcliffcho","outline_zh":"📍土豆伯府城花生糖 700臺南市中西區永福路二段200號 👉🏻開業超過70年 👉🏻炭火烤過更軟香 秘密武器✨：加香菜 土豆伯花生糖 經過碾壓後 居然不會很甜 花生糖經過烤過輾過 反而香氣滿滿恰到好處 我自己的另一種吃法 是會買一盒沒加香菜的 回到家冰到冰庫 幾小時後再拿出來吃 即","url":"https://www.instagram.com/reel/DXt6WeokYfY/","embed_url":"https://www.instagram.com/reel/DXt6WeokYfY/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p50"],"extraction_incomplete":false},{"id":"s30","platform":"instagram","author":"aby309","outline_zh":"旅遊・台灣・台南・玩｜關鍵字：RAG、react、牛肉麵、南科","url":"https://www.instagram.com/reel/DXeQGXfilX6/","embed_url":"https://www.instagram.com/reel/DXeQGXfilX6/embed/","media_kind":"video","paths":[["旅遊","台灣","台南","玩"],["旅遊","台灣","玩"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s31","platform":"instagram","author":"foodiefriend.asia","outline_zh":"到底是誰又把我的土魠魚愛店公布了啦 店名 呂土魠魚 地址 台南市中西區郡西路47號","url":"https://www.instagram.com/reel/DXZO-q8kxtL/","embed_url":"https://www.instagram.com/reel/DXZO-q8kxtL/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s32","platform":"instagram","author":"chun_vision","outline_zh":"老台南人才知道！31年老字號復古早午餐 每天一開門就滿滿的人（因為人潮比較多要等待唷） 很可愛的復古日式小店 去台南旅遊很常來吃 餐點cp值超高，可麗餅、一大碗水果沙拉餐前飲料、餐後飲料 好喜歡來這裡吃早午餐 傳給想去的人吧🌟🌟 📍伊莉的店 臺南市中西區慶中街108號","url":"https://www.instagram.com/reel/DXROcBBkxhH/","embed_url":"https://www.instagram.com/reel/DXROcBBkxhH/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p51"],"extraction_incomplete":false},{"id":"s33","platform":"instagram","author":"woyoo_foodie","outline_zh":"台南隱藏版果汁還有10隻貓貓店員 尤其兩杯西瓜汁$50真的蠻銅板🥹 追蹤 @woyoo_foodie 看更多酷東西！ 哈囉果汁 地 址：台南市東區東寧路324號 時 間：11 ：30 - 21 ：00 ｜週二公休｜","url":"https://www.instagram.com/reel/DXN-uoOAyCm/","embed_url":"https://www.instagram.com/reel/DXN-uoOAyCm/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s34","platform":"instagram","author":"amos0716","outline_zh":"🔖 這篇一定要收藏好 有猛男牛肉麵、有奶狗蔥油餅、還有脆上爆夯的肌肉猛男鐵板燒師傅更有推特最猛的男人開的慾望9吧 過年返鄉回台南，有機會都要來走一遭😎 底下留言你們最愛誰？！我傳資訊在下面給你們🙌","url":"https://www.instagram.com/reel/DU0dNygkuOm/","embed_url":"https://www.instagram.com/reel/DU0dNygkuOm/embed/","media_kind":"video","paths":[["旅遊","台灣","台南","玩"],["旅遊","台灣","玩"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s35","platform":"instagram","author":"zxxuyy","outline_zh":"⚠️沒有業配！！！純分享！ 我住這間最少五次了 去台南玩幾乎都住這間 我不喜歡在住宿上花太多錢 這間完完全全符合我的要求✔️ 最主要是不貴 還12:00退房⋯ 我是抱著以後可能會沒那麼好訂的心理準備 才分享出來的🙂‍↕️趕快收藏！ 想知道的話留言「想知道」 我發送詳細的名稱&訂房","url":"https://www.instagram.com/reel/DV03yEXk8a5/","embed_url":"https://www.instagram.com/reel/DV03yEXk8a5/embed/","media_kind":"video","paths":[["旅遊","台灣","台南","玩"],["旅遊","台灣","玩"]],"place_ids":["p35"],"extraction_incomplete":false},{"id":"s36","platform":"instagram","author":"yuus2.0","outline_zh":"老闆熱情如火+寵物友善❤️‍🔥 十平 可預約 @zyuutsubo 臺南市中西區赤嵌里忠義路二段158巷22號","url":"https://www.instagram.com/reel/DaxZWFAP3yK/","embed_url":"https://www.instagram.com/reel/DaxZWFAP3yK/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p1"],"extraction_incomplete":false},{"id":"s37","platform":"instagram","author":"wu_ji_tang_love","outline_zh":"這間是台南人的傳統早餐，根本就是在地店","url":"https://www.instagram.com/reel/DTgmvjkE59d/","embed_url":"https://www.instagram.com/reel/DTgmvjkE59d/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p2"],"extraction_incomplete":false},{"id":"s38","platform":"instagram","author":"littlenado","outline_zh":"台南晚上 肚子餓睡不著 除了小吃以外 還可以吃什麼東西？ 店家資訊： 1.富貴陸酒（臺南市中西區中正路58號） 2.Dark Circles 黑眼圈（臺南市中西區友愛街152號2樓） 3.宮後食酒號（臺南市中西區宮後街19號） 4.喃Nán（臺南市中西區忠義路二段77號） 5. ","url":"https://www.instagram.com/reel/DRuLl8VEnaR/","embed_url":"https://www.instagram.com/reel/DRuLl8VEnaR/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p3","p4","p5","p6"],"extraction_incomplete":true},{"id":"s39","platform":"instagram","author":"jaja0529","outline_zh":"把溏心蛋包在魚漿裡面炸起來～ 就是「一農蛋」 原來甜不辣可以有多種吃法～ 重點是還炸的酥酥脆脆～ 每一個餐點都是現點現做～ 需要等待～ 但是等待是值得的～ ‼️一農手工甜不辣‼️ 臺南市中西區城隍里萬昌街29號 電話☎️ 0979 759 295 營業時間 中午12:00-晚上2","url":"https://www.instagram.com/reel/DakOww-PQSU/","embed_url":"https://www.instagram.com/reel/DakOww-PQSU/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p7"],"extraction_incomplete":false},{"id":"s40","platform":"instagram","author":"c13nn","outline_zh":"VLOG 284 : 2026/07/02 爆吃台南啊姆啊姆 阿文米粿、郡西牛肉湯、品味鱔魚意麵、阿明豬心（如果人少的話） 都非常好吃！！很推薦！","url":"https://www.instagram.com/reel/DaiH-g-TXNh/","embed_url":"https://www.instagram.com/reel/DaiH-g-TXNh/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p8","p9","p10","p11"],"extraction_incomplete":false},{"id":"s41","platform":"instagram","author":"yuan_traveat","outline_zh":"我宣佈這是世界上 最好吃的雞蛋糕 外層微酥焦香 裡面柔軟綿密蛋香蛋糕體 一咬下明顯層次感 外酥內軟不會太甜 內餡爆漿越吃越刷嘴 一個$15 紅豆/奶油/芋頭/花生/巧克力/紅豆奶油 最愛巧克力！！！ 📌 Ju Xuan Jin 📍台南市東區育樂街56號 ☎️0912-477-03","url":"https://www.instagram.com/reel/DXwXznlBXIN/","embed_url":"https://www.instagram.com/reel/DXwXznlBXIN/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p12"],"extraction_incomplete":false},{"id":"s42","platform":"instagram","author":"bf.ningning","outline_zh":"台南之旅最驚艷的美食黑馬在這裡🤩 留言告訴我你最驚艷的台南美食是哪家 最後一站｜溫爸鵝肉 建議11:30營業就要去唷 我準時去的時候鵝腿已經剩下8份了 好嫩好香的鵝腿飯 剪片的時候還在流口水🤤 我是甯甯 追蹤我帶你爆腹吃美食🤗","url":"https://www.instagram.com/reel/DXWtc-dk6fT/","embed_url":"https://www.instagram.com/reel/DXWtc-dk6fT/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p13"],"extraction_incomplete":false},{"id":"s43","platform":"instagram","author":"bf.ningning","outline_zh":"這個我直接封為台南最強組合的行程，你一定要收藏💞 第一站｜山川序足體養生會館（民生旗艦館） 環境乾淨明亮 還有雙人包廂可以一起放鬆 重點是…師傅真的很會按 按完會覺得「身體被重開機」的感覺 想知道我的師傅是幾號 底下留言問我！ 下次去台南絕對用的到！ 第二站｜永樂牛肉湯 看過前幾","url":"https://www.instagram.com/reel/DXJ0lLhE6v6/","embed_url":"https://www.instagram.com/reel/DXJ0lLhE6v6/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p14","p15"],"extraction_incomplete":true},{"id":"s44","platform":"instagram","author":"0805.wendy","outline_zh":"連假跟好朋友們去了趟台南 走好走滿吃好吃滿 把肚子都裝得超滿才回家🍢 （影片甚至還沒有把所有去過的店家都分享出來） 這次喝到我心中的Top1牛肉湯是阿棠牛肉湯 早上10:30先去排隊就排了一個小時 喝到湯的那一口一切都太值得了😭 還有這次逛到仰角舶物真的印象太深刻 看到很多很厲害","url":"https://www.instagram.com/reel/DW0-n-eE64Y/","embed_url":"https://www.instagram.com/reel/DW0-n-eE64Y/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p16","p17"],"extraction_incomplete":true},{"id":"s45","platform":"instagram","author":"peggy860508","outline_zh":"台南美術館旁的和牛吃到飽！ 超過20種肉品無限供應 多種部位和牛、羊、豬、雞、海鮮 蔬菜、沙拉、副食、飲品、湯品通通吃到飽！ 和牛油脂香氣十足肉質軟嫩到在嘴裡化開 海鮮吃的出食材很新鮮種類又多太幸福 不吃牛也有雞豬肉可以選擇～ 連飯後甜點都很用心 推薦給你們！ 🔍灼花燒肉Hiba","url":"https://www.instagram.com/reel/DVIGHHTEUKo/","embed_url":"https://www.instagram.com/reel/DVIGHHTEUKo/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p18"],"extraction_incomplete":false},{"id":"s46","platform":"instagram","author":"oxygen0301","outline_zh":"台南夜市✨完美三公分爆汁美食 這家杏鮑菇、櫛瓜 以「爆汁」、「奶油香」、「炭香」聞名，咬下有驚喜感。 杏鮑菇/櫛瓜($100) 現場有提供試吃，都很水嫩 杏鮑菇 調味奶油、鹽、胡椒 味道很讚 炭烤櫛瓜 完美三公分 灑上昆布鹽 上下微焦中間熟成 超爆汁❤️ 炭烤杏鮑菇 到夜市找「木","url":"https://www.instagram.com/reel/DScMYkSkVIS/","embed_url":"https://www.instagram.com/reel/DScMYkSkVIS/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p19"],"extraction_incomplete":true},{"id":"s47","platform":"instagram","author":"meal6food","outline_zh":"台南南紡旁頂級無菜單板前料理 獲得「500盤」肯定的招牌手羽先 外酥內嫩是不少老饕心中的定錨點 握壽司從藍海老、黑鮪魚中腹到時雨煮牡蠣 油脂、酸香與海味層次分明 12至17道當日師傅精選料理 吃完只想立刻分享給懂吃的人 🔎 鮨聚善 SUSHI ZEN 📍 台南市東區莊敬路87號 ","url":"https://www.instagram.com/reel/DTaO4c9D2pc/","embed_url":"https://www.instagram.com/reel/DTaO4c9D2pc/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p20"],"extraction_incomplete":false},{"id":"s48","platform":"instagram","author":"oxygen0301","outline_zh":"台南牛肉湯無極限 東區這家😳牛肉湯+滷蛋肉燥飯吃到飽$150 溫體牛肉湯→加湯→再加肉 肉質很嫩❤️ 在東安路 對面有收費停車場 空間很大ㄧ、二樓都有座位 當日溫體牛 蔬果＋牛骨慢熬湯頭 ——*湯可以無限續*—— 點了 頂級牛肉湯 肉質非常好 蒜頭牛肉湯，超級香，蒜味很有存在感 ","url":"https://www.instagram.com/reel/DQyGJR3EbHP/","embed_url":"https://www.instagram.com/reel/DQyGJR3EbHP/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p21"],"extraction_incomplete":false},{"id":"s49","platform":"instagram","author":"69bg888","outline_zh":"你絕對吃過我的蝦 FB粉專：六百番海鮮市場-砂鍋鹽焗鴨Google：六百番砂鍋鹽焗鴨 : @rhw1512i 餐廳訂位：0983788600","url":"https://www.instagram.com/reel/DL7JJTTxtGG/","embed_url":"https://www.instagram.com/reel/DL7JJTTxtGG/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p22"],"extraction_incomplete":false},{"id":"s50","platform":"instagram","author":"foodife_mo","outline_zh":"全台首創最厲害的方便奶酥 老闆竟然打破傳統的塗抹奶酥！！ 加在維力炸醬麵裡面一起吃更是無敵 店名：餵公子吃餅 營業時間：週六、週日、週一 14:00-完售","url":"https://www.instagram.com/reel/DIOFBHBpBqc/","embed_url":"https://www.instagram.com/reel/DIOFBHBpBqc/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p23"],"extraction_incomplete":false},{"id":"s51","platform":"instagram","author":"foodife_mo","outline_zh":"永樂市場二樓烏魚子碳烤仙伯 每一片都是阿伯用碳火慢慢烤的！ 有夠搞剛 現場真的超級香 📌店名：碳烤烏魚子 📍地址：台南市中西區國華街三段123號 （永樂市場二樓） ⏰營業時間：13:00開始烤-完售","url":"https://www.instagram.com/reel/DFPgYX2P-VR/","embed_url":"https://www.instagram.com/reel/DFPgYX2P-VR/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p24"],"extraction_incomplete":false},{"id":"s52","platform":"instagram","author":"wearekobros","outline_zh":"來台南真的不可以睡覺🤪 身為天天日夜顛倒的人 拍這集真的輕輕鬆鬆 到飯店已經凌晨多五點 剛好是平常睡覺時間😍 📌水仙宮粽葉米糕 📌體育場樺哥土產牛肉湯 📌碳饅堡 📌裁縫師咖啡 📌88嫩仙草-光明店","url":"https://www.instagram.com/reel/DDw12rGzRTa/","embed_url":"https://www.instagram.com/reel/DDw12rGzRTa/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p25","p26","p27","p28","p29"],"extraction_incomplete":false},{"id":"s53","platform":"instagram","author":"gaiabit_pet","outline_zh":"可以跟貓咪一起住的旅館🐱🐱！？A Hotel Where You Can Live with Cats!? 🐱🐱 寵物友善旅館：月亮慢慢走 價錢：2000~2500/房間 📍地點：台南市中西區衛民街106之21號 歡迎按讚追蹤 ⭐@gaiabit_pet⭐ 更多寵物資訊 🔎 這是","url":"https://www.instagram.com/reel/C8ehtmFSMfZ/","embed_url":"https://www.instagram.com/reel/C8ehtmFSMfZ/embed/","media_kind":"video","paths":[["旅遊","台灣","台南","玩"],["旅遊","台灣","玩"]],"place_ids":["p30"],"extraction_incomplete":false},{"id":"s54","platform":"instagram","author":"eatingfun55","outline_zh":"cp值真的超級高 而且非常好吃 每天菜單就是老闆隨性做 那天吃到 醃製秋刀魚 出乎意料神 連我不敢吃都能接受！ 手打豬肉漢堡排厚實多汁好喜歡上頭剝皮辣椒醬 超加分 讓層次更豐富 炸蝦花椰菜泥 🦐夠酥脆 蔬菜咖喱飯 用節瓜跟番茄燉煮 偏酸咖喱味濃郁 整個吃光光 整體很超值也很有飽足","url":"https://www.instagram.com/reel/C6Lcwwbp3lq/","embed_url":"https://www.instagram.com/reel/C6Lcwwbp3lq/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p31"],"extraction_incomplete":false},{"id":"s55","platform":"instagram","author":"meal6food","outline_zh":"台南隱身山上的古法燻羊肉","url":"https://www.instagram.com/reel/C5iiP52P0im/","embed_url":"https://www.instagram.com/reel/C5iiP52P0im/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p32"],"extraction_incomplete":false},{"id":"s56","platform":"instagram","author":"madeinalbee928","outline_zh":"被Google近3000則高分評價吸引而來 的無名米糕 肉燥跟魚酥搭配的簡直完美 記得自己手寫菜單在白紙上 還要寫上大大的「內用」 不要畫菜單 不然老闆會罵罵😂 無名米糕（炮店米糕 ） ▪️台南市中西區中山路8巷5號 ▫️06 223 3817 ▪️09:30–15:00, 17","url":"https://www.instagram.com/reel/C2H00naP0Un/","embed_url":"https://www.instagram.com/reel/C2H00naP0Un/embed/","media_kind":"video","paths":[["要去吃","台灣","台南"],["旅遊","台灣","台南","吃"],["旅遊","台灣","吃"]],"place_ids":["p33"],"extraction_incomplete":false}],"places":[{"id":"p1","name":"十平","address":"臺南市中西區赤嵌里忠義路二段158巷22號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%8D%81%E5%B9%B3%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E8%B5%A4%E5%B5%8C%E9%87%8C%E5%BF%A0%E7%BE%A9%E8%B7%AF%E4%BA%8C%E6%AE%B5158%E5%B7%B722%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"老闆熱情、寵物友善，可預約。","source_post_ids":["s36"]},{"id":"p2","name":"府前滷肉飯","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%BA%9C%E5%89%8D%E6%BB%B7%E8%82%89%E9%A3%AF%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"被形容為台南人的傳統早餐、在地店。","source_post_ids":["s37"]},{"id":"p3","name":"富貴陸酒","address":"臺南市中西區中正路58號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%AF%8C%E8%B2%B4%E9%99%B8%E9%85%92%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E4%B8%AD%E6%AD%A3%E8%B7%AF58%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"深夜肚子餓時的選擇之一，貼文列入夜間店家清單。","source_post_ids":["s38"]},{"id":"p4","name":"Dark Circles 黑眼圈","address":"臺南市中西區友愛街152號2樓","map_url":"https://www.google.com/maps/search/?api=1&query=Dark%20Circles%20%E9%BB%91%E7%9C%BC%E5%9C%88%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%8F%8B%E6%84%9B%E8%A1%97152%E8%99%9F2%E6%A8%93","map_unverified":false,"needs_check":false,"note_zh":"深夜店家清單之一，位於二樓。","source_post_ids":["s38"]},{"id":"p5","name":"宮後食酒號","address":"臺南市中西區宮後街19號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%AE%AE%E5%BE%8C%E9%A3%9F%E9%85%92%E8%99%9F%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%AE%AE%E5%BE%8C%E8%A1%9719%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"深夜店家清單之一。","source_post_ids":["s38"]},{"id":"p6","name":"喃Nán","address":"臺南市中西區忠義路二段77號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%96%83N%C3%A1n%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%BF%A0%E7%BE%A9%E8%B7%AF%E4%BA%8C%E6%AE%B577%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"深夜店家清單之一。","source_post_ids":["s38"]},{"id":"p7","name":"一農手工甜不辣","address":"臺南市中西區城隍里萬昌街29號","map_url":"https://www.google.com/maps/search/?api=1&query=%E4%B8%80%E8%BE%B2%E6%89%8B%E5%B7%A5%E7%94%9C%E4%B8%8D%E8%BE%A3%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%9F%8E%E9%9A%8D%E9%87%8C%E8%90%AC%E6%98%8C%E8%A1%9729%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"招牌一農蛋是溏心蛋包魚漿油炸，現點現做需等待。","source_post_ids":["s39"]},{"id":"p8","name":"阿文米粿","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%98%BF%E6%96%87%E7%B1%B3%E7%B2%BF%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"爆吃台南行程中的一站，作者說非常好吃。","source_post_ids":["s40"]},{"id":"p9","name":"郡西牛肉湯","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%83%A1%E8%A5%BF%E7%89%9B%E8%82%89%E6%B9%AF%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"爆吃台南行程中的牛肉湯一站，作者推薦。","source_post_ids":["s40"]},{"id":"p10","name":"品味鱔魚意麵","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%93%81%E5%91%B3%E9%B1%94%E9%AD%9A%E6%84%8F%E9%BA%B5%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"爆吃台南行程中的一站，作者推薦。","source_post_ids":["s40"]},{"id":"p11","name":"阿明豬心","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%98%BF%E6%98%8E%E8%B1%AC%E5%BF%83%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"爆吃台南行程中的一站，作者註明人少時再去。","source_post_ids":["s40"]},{"id":"p12","name":"菊捲心 Ju Xuan Jin","address":"台南市東區育樂街56號","map_url":"https://www.google.com/maps/search/?api=1&query=%E8%8F%8A%E6%8D%B2%E5%BF%83%20Ju%20Xuan%20Jin%20%E5%8F%B0%E5%8D%97%E5%B8%82%E6%9D%B1%E5%8D%80%E8%82%B2%E6%A8%82%E8%A1%9756%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"雞蛋糕外酥內軟、內餡爆漿，一個 15 元，多種口味。","source_post_ids":["s41"]},{"id":"p13","name":"溫爸鵝肉","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E6%BA%AB%E7%88%B8%E9%B5%9D%E8%82%89%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"作者說是台南之旅的美食黑馬，鵝腿飯很嫩很香，建議一開門就去。","source_post_ids":["s42"]},{"id":"p14","name":"山川序足體養生會館（民生旗艦館）","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%B1%B1%E5%B7%9D%E5%BA%8F%E8%B6%B3%E9%AB%94%E9%A4%8A%E7%94%9F%E6%9C%83%E9%A4%A8%EF%BC%88%E6%B0%91%E7%94%9F%E6%97%97%E8%89%A6%E9%A4%A8%EF%BC%89%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"作者封為台南最強組合的第一站，有雙人包廂可放鬆。","source_post_ids":["s43"]},{"id":"p15","name":"永樂牛肉湯","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E6%B0%B8%E6%A8%82%E7%89%9B%E8%82%89%E6%B9%AF%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"作者台南組合行程的第二站。","source_post_ids":["s43"]},{"id":"p16","name":"阿棠牛肉湯","address":"臺南市中西區府前路二段180號","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%98%BF%E6%A3%A0%E7%89%9B%E8%82%89%E6%B9%AF%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%BA%9C%E5%89%8D%E8%B7%AF%E4%BA%8C%E6%AE%B5180%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s10","s44"]},{"id":"p17","name":"仰角舶物","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E4%BB%B0%E8%A7%92%E8%88%B6%E7%89%A9%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"作者逛到印象深刻的店，貼文摘要在此截斷。","source_post_ids":["s44"]},{"id":"p18","name":"灼花燒肉 Hiba","address":"台南市中西區中正路39巷16號","map_url":"https://www.google.com/maps/search/?api=1&query=%E7%81%BC%E8%8A%B1%E7%87%92%E8%82%89%20Hiba%20%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E4%B8%AD%E6%AD%A3%E8%B7%AF39%E5%B7%B716%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"和牛吃到飽，超過 20 種肉品，另有海鮮、蔬菜與甜點。","source_post_ids":["s45"]},{"id":"p19","name":"武聖夜市爆汁杏鮑菇／櫛瓜攤（店名待確認）","address":"武聖夜市","map_url":"https://www.google.com/maps/search/?api=1&query=%E6%AD%A6%E8%81%96%E5%A4%9C%E5%B8%82%E7%88%86%E6%B1%81%E6%9D%8F%E9%AE%91%E8%8F%87%EF%BC%8F%E6%AB%9B%E7%93%9C%E6%94%A4%20%E6%AD%A6%E8%81%96%E5%A4%9C%E5%B8%82","map_unverified":false,"needs_check":true,"note_zh":"夜市爆汁杏鮑菇與櫛瓜，奶油、鹽、胡椒調味，可試吃。","source_post_ids":["s46"]},{"id":"p20","name":"鮨聚善 SUSHI ZEN","address":"台南市東區莊敬路87號","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%AE%A8%E8%81%9A%E5%96%84%20SUSHI%20ZEN%20%E5%8F%B0%E5%8D%97%E5%B8%82%E6%9D%B1%E5%8D%80%E8%8E%8A%E6%95%AC%E8%B7%AF87%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"無菜單板前料理，招牌手羽先獲「500盤」肯定，約 12 至 17 道。","source_post_ids":["s47"]},{"id":"p21","name":"森山溫體牛肉湯（東安店）","address":"台南市東區東安路49號","map_url":"https://www.google.com/maps/search/?api=1&query=%E6%A3%AE%E5%B1%B1%E6%BA%AB%E9%AB%94%E7%89%9B%E8%82%89%E6%B9%AF%EF%BC%88%E6%9D%B1%E5%AE%89%E5%BA%97%EF%BC%89%20%E5%8F%B0%E5%8D%97%E5%B8%82%E6%9D%B1%E5%8D%80%E6%9D%B1%E5%AE%89%E8%B7%AF49%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"牛肉湯加滷蛋肉燥飯吃到飽 150 元，湯可無限續，空間大。","source_post_ids":["s48"]},{"id":"p22","name":"六百番砂鍋鹽焗鴨","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%85%AD%E7%99%BE%E7%95%AA%E7%A0%82%E9%8D%8B%E9%B9%BD%E7%84%97%E9%B4%A8%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"砂鍋鹽焗鴨，可訂位。","source_post_ids":["s49"]},{"id":"p23","name":"餵公子吃餅","address":"台南市國華街一帶（地址待確認）","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%A4%B5%E5%85%AC%E5%AD%90%E5%90%83%E9%A4%85%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"方便奶酥餅，可加進維力炸醬麵；週六至週一 14:00 至完售。","source_post_ids":["s50"]},{"id":"p24","name":"碳烤烏魚子（永樂市場二樓）","address":"台南市中西區國華街三段123號","map_url":"https://www.google.com/maps/search/?api=1&query=%E7%A2%B3%E7%83%A4%E7%83%8F%E9%AD%9A%E5%AD%90%EF%BC%88%E6%B0%B8%E6%A8%82%E5%B8%82%E5%A0%B4%E4%BA%8C%E6%A8%93%EF%BC%89%20%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%9C%8B%E8%8F%AF%E8%A1%97%E4%B8%89%E6%AE%B5123%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"碳火慢烤烏魚子，13:00 開始烤至完售。","source_post_ids":["s51"]},{"id":"p25","name":"水仙宮粽葉米糕","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E6%B0%B4%E4%BB%99%E5%AE%AE%E7%B2%BD%E8%91%89%E7%B1%B3%E7%B3%95%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"深夜台南清單之一。","source_post_ids":["s52"]},{"id":"p26","name":"體育場樺哥土產牛肉湯","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%AB%94%E8%82%B2%E5%A0%B4%E6%A8%BA%E5%93%A5%E5%9C%9F%E7%94%A2%E7%89%9B%E8%82%89%E6%B9%AF%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"深夜台南清單之一。","source_post_ids":["s52"]},{"id":"p27","name":"碳饅堡","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E7%A2%B3%E9%A5%85%E5%A0%A1%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"深夜台南清單之一。","source_post_ids":["s52"]},{"id":"p28","name":"裁縫師咖啡","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E8%A3%81%E7%B8%AB%E5%B8%AB%E5%92%96%E5%95%A1%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"深夜台南清單之一。","source_post_ids":["s52"]},{"id":"p29","name":"88嫩仙草-光明店","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=88%E5%AB%A9%E4%BB%99%E8%8D%89-%E5%85%89%E6%98%8E%E5%BA%97%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"深夜台南清單之一。","source_post_ids":["s52"]},{"id":"p30","name":"月亮慢慢走","address":"台南市中西區衛民街106之21號","map_url":"https://www.google.com/maps/search/?api=1&query=%E6%9C%88%E4%BA%AE%E6%85%A2%E6%85%A2%E8%B5%B0%20%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E8%A1%9B%E6%B0%91%E8%A1%97106%E4%B9%8B21%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"可跟貓咪一起住的寵物友善旅館，房價約 2000 至 2500 元。","source_post_ids":["s53"]},{"id":"p31","name":"無菜單料理（店名待確認）","address":"台南市中西區民生路一段205巷10號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E6%B0%91%E7%94%9F%E8%B7%AF%E4%B8%80%E6%AE%B5205%E5%B7%B710%E8%99%9F","map_unverified":false,"needs_check":true,"note_zh":"無菜單只要 450 元，菜單由老闆隨性做，作者覺得超值。","source_post_ids":["s54"]},{"id":"p32","name":"王家燻羊肉","address":"台南市新化區（地址待確認）","map_url":"https://www.google.com/maps/search/?api=1&query=%E7%8E%8B%E5%AE%B6%E7%87%BB%E7%BE%8A%E8%82%89%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"隱身山上的古法燻羊肉，新化美食。","source_post_ids":["s55"]},{"id":"p33","name":"無名米糕（炮店米糕）","address":"台南市中西區中山路8巷5號","map_url":"https://www.google.com/maps/search/?api=1&query=%E7%84%A1%E5%90%8D%E7%B1%B3%E7%B3%95%EF%BC%88%E7%82%AE%E5%BA%97%E7%B1%B3%E7%B3%95%EF%BC%89%20%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E4%B8%AD%E5%B1%B1%E8%B7%AF8%E5%B7%B75%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"肉燥加魚酥的米糕，Google 近 3000 則高分評價；要手寫菜單寫「內用」。","source_post_ids":["s56"]},{"id":"p34","name":"Wabisabi DAE 日常嚐","address":"台南市中西區友愛街180號","map_url":"https://www.google.com/maps/search/?api=1&query=Wabisabi%20DAE%20%E6%97%A5%E5%B8%B8%E5%9A%90%20%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%8F%8B%E6%84%9B%E8%A1%97180%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s1"]},{"id":"p35","name":"地點待確認","address":"台南市佳里區仁愛路300號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8D%97%E5%B8%82%E4%BD%B3%E9%87%8C%E5%8D%80%E4%BB%81%E6%84%9B%E8%B7%AF300%E8%99%9F","map_unverified":false,"needs_check":true,"note_zh":"","source_post_ids":["s2","s3","s4","s5","s9","s11","s13","s15","s17","s22","s23","s24","s26","s30","s31","s33","s34","s35"]},{"id":"p36","name":"熊吉咖啡所","address":"臺南市南區金華路二段33巷1號","map_url":"https://www.google.com/maps/search/?api=1&query=%E7%86%8A%E5%90%89%E5%92%96%E5%95%A1%E6%89%80%20%E8%87%BA%E5%8D%97%E5%B8%82%E5%8D%97%E5%8D%80%E9%87%91%E8%8F%AF%E8%B7%AF%E4%BA%8C%E6%AE%B533%E5%B7%B71%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s6"]},{"id":"p37","name":"➤ 閒情茗品屋","address":"台南市南區金華路二段57巷97號","map_url":"https://www.google.com/maps/search/?api=1&query=%E2%9E%A4%20%E9%96%92%E6%83%85%E8%8C%97%E5%93%81%E5%B1%8B%20%E5%8F%B0%E5%8D%97%E5%B8%82%E5%8D%97%E5%8D%80%E9%87%91%E8%8F%AF%E8%B7%AF%E4%BA%8C%E6%AE%B557%E5%B7%B797%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s7"]},{"id":"p38","name":"小仙島 仙味茶專門","address":"台南市中西區府前路一段167號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%B0%8F%E4%BB%99%E5%B3%B6%20%E4%BB%99%E5%91%B3%E8%8C%B6%E5%B0%88%E9%96%80%20%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%BA%9C%E5%89%8D%E8%B7%AF%E4%B8%80%E6%AE%B5167%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s8"]},{"id":"p39","name":"瑪黑家紅茶專賣店","address":"臺南市中西區忠義路二段133號","map_url":"https://www.google.com/maps/search/?api=1&query=%E7%91%AA%E9%BB%91%E5%AE%B6%E7%B4%85%E8%8C%B6%E5%B0%88%E8%B3%A3%E5%BA%97%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E5%BF%A0%E7%BE%A9%E8%B7%AF%E4%BA%8C%E6%AE%B5133%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s12"]},{"id":"p40","name":"台南中西區","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8D%97%E4%B8%AD%E8%A5%BF%E5%8D%80%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"","source_post_ids":["s14"]},{"id":"p41","name":"06-2092087","address":"台南市中西區三合里忠孝街93巷34號","map_url":"https://www.google.com/maps/search/?api=1&query=06-2092087%20%E5%8F%B0%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E4%B8%89%E5%90%88%E9%87%8C%E5%BF%A0%E5%AD%9D%E8%A1%9793%E5%B7%B734%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s16"]},{"id":"p42","name":"阿輝黑輪","address":"臺南市南區大林里大林路121號","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%98%BF%E8%BC%9D%E9%BB%91%E8%BC%AA%20%E8%87%BA%E5%8D%97%E5%B8%82%E5%8D%97%E5%8D%80%E5%A4%A7%E6%9E%97%E9%87%8C%E5%A4%A7%E6%9E%97%E8%B7%AF121%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s18"]},{"id":"p43","name":"加熊賀羅宋專賣 (文賢一店)","address":"臺南市北區文成里文賢一路43號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%8A%A0%E7%86%8A%E8%B3%80%E7%BE%85%E5%AE%8B%E5%B0%88%E8%B3%A3%20%28%E6%96%87%E8%B3%A2%E4%B8%80%E5%BA%97%29%20%E8%87%BA%E5%8D%97%E5%B8%82%E5%8C%97%E5%8D%80%E6%96%87%E6%88%90%E9%87%8C%E6%96%87%E8%B3%A2%E4%B8%80%E8%B7%AF43%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s19"]},{"id":"p44","name":"台南 #藥吃台南","address":"臺南市安平區平安里華平路726號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%8F%B0%E5%8D%97%20%23%E8%97%A5%E5%90%83%E5%8F%B0%E5%8D%97%20%E8%87%BA%E5%8D%97%E5%B8%82%E5%AE%89%E5%B9%B3%E5%8D%80%E5%B9%B3%E5%AE%89%E9%87%8C%E8%8F%AF%E5%B9%B3%E8%B7%AF726%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s20"]},{"id":"p45","name":"迦犇溫體牛肉火鍋","address":"","map_url":"https://www.google.com/maps/search/?api=1&query=%E8%BF%A6%E7%8A%87%E6%BA%AB%E9%AB%94%E7%89%9B%E8%82%89%E7%81%AB%E9%8D%8B%20%E5%8F%B0%E5%8D%97","map_unverified":true,"needs_check":true,"note_zh":"","source_post_ids":["s21"]},{"id":"p46","name":"春茶吉苑","address":"臺南市南區再興里金華路二段146號","map_url":"https://www.google.com/maps/search/?api=1&query=%E6%98%A5%E8%8C%B6%E5%90%89%E8%8B%91%20%E8%87%BA%E5%8D%97%E5%B8%82%E5%8D%97%E5%8D%80%E5%86%8D%E8%88%88%E9%87%8C%E9%87%91%E8%8F%AF%E8%B7%AF%E4%BA%8C%E6%AE%B5146%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s25"]},{"id":"p47","name":"香草亭奇雞排","address":"臺南市中西區郡王里五妃街200號","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%A6%99%E8%8D%89%E4%BA%AD%E5%A5%87%E9%9B%9E%E6%8E%92%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E9%83%A1%E7%8E%8B%E9%87%8C%E4%BA%94%E5%A6%83%E8%A1%97200%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s27"]},{"id":"p48","name":"那個年代杏仁豆腐冰","address":"台南市南區體育路1號","map_url":"https://www.google.com/maps/search/?api=1&query=%E9%82%A3%E5%80%8B%E5%B9%B4%E4%BB%A3%E6%9D%8F%E4%BB%81%E8%B1%86%E8%85%90%E5%86%B0%20%E5%8F%B0%E5%8D%97%E5%B8%82%E5%8D%97%E5%8D%80%E9%AB%94%E8%82%B2%E8%B7%AF1%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s27"]},{"id":"p49","name":"城邊真味鱔魚意麵","address":"臺南市東區東門路一段235號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%9F%8E%E9%82%8A%E7%9C%9F%E5%91%B3%E9%B1%94%E9%AD%9A%E6%84%8F%E9%BA%B5%20%E8%87%BA%E5%8D%97%E5%B8%82%E6%9D%B1%E5%8D%80%E6%9D%B1%E9%96%80%E8%B7%AF%E4%B8%80%E6%AE%B5235%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s28"]},{"id":"p50","name":"土豆伯府城花生糖","address":"臺南市中西區永福路二段200號","map_url":"https://www.google.com/maps/search/?api=1&query=%E5%9C%9F%E8%B1%86%E4%BC%AF%E5%BA%9C%E5%9F%8E%E8%8A%B1%E7%94%9F%E7%B3%96%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E6%B0%B8%E7%A6%8F%E8%B7%AF%E4%BA%8C%E6%AE%B5200%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s29"]},{"id":"p51","name":"伊莉的店","address":"臺南市中西區慶中街108號","map_url":"https://www.google.com/maps/search/?api=1&query=%E4%BC%8A%E8%8E%89%E7%9A%84%E5%BA%97%20%E8%87%BA%E5%8D%97%E5%B8%82%E4%B8%AD%E8%A5%BF%E5%8D%80%E6%85%B6%E4%B8%AD%E8%A1%97108%E8%99%9F","map_unverified":false,"needs_check":false,"note_zh":"","source_post_ids":["s32"]}]};
 var POSTS = {}; DATA.posts.forEach(function(p){ POSTS[p.id]=p;});
-var PLACES = {}; DATA.places.forEach(function(p){ PLACES[p.id]=p;});
+var PAGES = [], PLACES = {}, PLACE_PAGE = {};   // PAGES：內建收藏 + Muse 匯入的各個投票頁；PLACES：id → 地點
+var curPageId = 'builtin';
+var catalog = null;     // /api/catalog 的結果（要登入）
+var curView = 'vote';
+function toPlace(it){
+var ig = /^https:\/\/(?:www\.)?instagram\.com\/(reel|p|tv)\/([\w-]+)/.exec(it.postUrl || '');
+return {id:it.id, name:it.name, address:it.address, map_url:it.mapUrl, map_unverified:!it.address, needs_check:false,
+note_zh:it.summary, tags:it.tags || [], source_post_ids:[],
+extPosts: it.postUrl? [{url:it.postUrl, embed_url: ig? 'https://www.instagram.com/' + ig[1] + '/' + ig[2] + '/embed/': ''}]: []};
+}
+function rebuildPages(cat){
+PAGES = [{id:'builtin', title:'Instagram 收藏', builtin:true, places:DATA.places}];
+((cat && cat.pages) || []).forEach(function(p){
+PAGES.push({id:p.id, title:p.title, status:p.status, error:p.error, warn:p.warn, places:p.items.map(toPlace)});
+});
+PLACES = {}; PLACE_PAGE = {};
+PAGES.forEach(function(pg){ pg.places.forEach(function(pl){ PLACES[pl.id] = pl; PLACE_PAGE[pl.id] = pg.id;});});
+if(!PAGES.some(function(pg){ return pg.id === curPageId;})) curPageId = 'builtin';
+}
+function curPage(){
+for(var i=0;i<PAGES.length;i++) if(PAGES[i].id === curPageId) return PAGES[i];
+return PAGES[0];
+}
+rebuildPages(null);
 var selected = {};
 var filter = 'all';
 var me = null; // {username, displayName, isAdmin}
@@ -382,7 +460,6 @@ var serverLoaded = false;
 var submitting = false;
 
 document.getElementById('brandName').textContent = DATA.region + '旅遊規劃';
-document.getElementById('placesCnt').textContent = '共 ' + DATA.places.length + ' 個地點';
 document.title = DATA.region + '旅遊規劃 — 一起投票選景點';
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -392,26 +469,37 @@ var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 
 function renderPlaces(){
 var q = document.getElementById('search').value.trim().toLowerCase();
+var pg = curPage(), isB = !!pg.builtin;
 var html = '', shown = 0;
-DATA.places.forEach(function(pl){
-var srcPosts = pl.source_post_ids.map(function(id){ return POSTS[id];}).filter(Boolean);
-var isMulti = srcPosts.some(function(p){ return p.place_ids.length > 1;});
+document.getElementById('placesCnt').textContent = '共 ' + pg.places.length + ' 個地點';
+var fb = document.querySelectorAll('.fbtn[data-filter]');
+for(var f=0; f<fb.length; f++) if(fb[f].getAttribute('data-filter') !== 'all') fb[f].classList.toggle('hidden', !isB);
+document.getElementById('postsBtn').classList.toggle('hidden', !isB);
+var perr = document.getElementById('pageErr'), pwarn = document.getElementById('pageWarn');
+perr.classList.toggle('hidden', !pg.error);
+perr.textContent = pg.error? '⚠ 這個投票頁沒有更新：' + pg.error + '。目前顯示的是上一次成功匯入的內容，請 Muse 修好表頭後再同步。': '';
+pwarn.classList.toggle('hidden', !pg.warn);
+pwarn.textContent = pg.warn? '提示：' + pg.warn + '。': '';
+pg.places.forEach(function(pl){
+var srcPosts = isB? pl.source_post_ids.map(function(id){ return POSTS[id];}).filter(Boolean): (pl.extPosts || []);
+var isMulti = isB && srcPosts.some(function(p){ return p.place_ids.length > 1;});
 if(filter==='ok' && pl.needs_check) return;
 if(filter==='check' &&!pl.needs_check) return;
 if(filter==='multi' &&!isMulti) return;
 if(q){
-var hay = (pl.name + ' ' + (pl.address||'') + ' ' + srcPosts.map(function(p){return p.outline_zh+' '+p.author;}).join(' ')).toLowerCase();
+var hay = (pl.name + ' ' + (pl.address||'') + ' ' + (pl.note_zh||'') + ' ' + (pl.tags||[]).join(' ') + ' ' + srcPosts.map(function(p){return (p.outline_zh||'')+' '+(p.author||'');}).join(' ')).toLowerCase();
 if(hay.indexOf(q) === -1) return;
 }
 shown++;
 var badges = '';
 if(pl.needs_check) badges += '<span class="badge warn">⚠ 需確認</span>';
-if(pl.map_unverified) badges += '<span class="badge warn">地圖未驗證</span>';
+if(pl.map_unverified && isB) badges += '<span class="badge warn">地圖未驗證</span>';
+(pl.tags || []).forEach(function(t){ badges += '<span class="badge tag">' + esc(t) + '</span>';});
 var addr = pl.address? esc(pl.address): '<span class="pending">地址待確認</span>';
 var mapTitle = pl.map_unverified? '在 Google 地圖開啟（地址未確認，請核對）': '在 Google 地圖開啟（地址已確認）';
 var srcHtml = '';
 function embedHtml(p){
-return '<div class="embedbox" data-embed="' + esc(p.embed_url) + '"></div>' +
+return (p.embed_url? '<div class="embedbox" data-embed="' + esc(p.embed_url) + '"></div>': '') +
 '<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">開啟原貼文 ↗</a>';
 }
 if(srcPosts.length){
@@ -434,7 +522,7 @@ srcHtml + '</article>';
 });
 document.getElementById('grid').innerHTML = html;
 document.getElementById('noResult').classList.toggle('hidden', shown > 0);
-document.getElementById('shownCnt').textContent = '顯示 ' + shown + ' / ' + DATA.places.length;
+document.getElementById('shownCnt').textContent = '顯示 ' + shown + ' / ' + pg.places.length;
 bindCards();
 updateCardCounts();
 }
@@ -492,7 +580,7 @@ for(var n=0;n<bx.length;n++) loadEmbed(bx[n]);
 }
 
 function updateCount(){
-var n = Object.keys(selected).length;
+var n = Object.keys(selected).filter(function(id){ return PLACES[id];}).length;
 document.getElementById('selCount').textContent = '已選 ' + n + ' 個地點';
 }
 
@@ -542,25 +630,28 @@ if(!serverLoaded){
 box.innerHTML = '<p class="empty">正在載入最新票數…</p>';
 return;
 }
-cnt.textContent = '共 ' + serverVoters.length + ' 人已投票';
-if(!serverVoters.length){
-box.innerHTML = '<p class="empty">目前還沒有人投票 — 登入、勾選地點後按「儲存我的投票」搶頭香。</p>';
+var pageIds = {};
+curPage().places.forEach(function(pl){ pageIds[pl.id] = true;});
+var pageVoters = serverVoters.filter(function(v){ return (v.placeIds || []).some(function(id){ return pageIds[id];});});
+cnt.textContent = '共 ' + pageVoters.length + ' 人在這一頁投過票';
+if(!pageVoters.length){
+box.innerHTML = '<p class="empty">這一頁還沒有人投票 — 登入、勾選地點後按「儲存我的投票」搶頭香。</p>';
 return;
 }
-var voterNames = serverVoters.map(function(v){ return v.nickname;}).filter(Boolean);
+var voterNames = pageVoters.map(function(v){ return v.nickname;}).filter(Boolean);
 var votersByPlace = {};
-serverVoters.forEach(function(v){
+pageVoters.forEach(function(v){
 (v.placeIds || []).forEach(function(id){
 if(!votersByPlace[id]) votersByPlace[id] = [];
 votersByPlace[id].push(v.nickname);
 });
 });
-var rows = Object.keys(serverCounts).filter(function(id){ return PLACES[id] && serverCounts[id] > 0;}).map(function(id){
+var rows = Object.keys(serverCounts).filter(function(id){ return pageIds[id] && serverCounts[id] > 0;}).map(function(id){
 return {id:id, count:serverCounts[id], voters:votersByPlace[id] || []};
 });
 rows.sort(function(a,b){ return b.count - a.count || parseInt(a.id.slice(1)) - parseInt(b.id.slice(1));});
 var maxVotes = rows.length? rows[0].count: 1;
-var html = '<p class="tsum">共 ' + serverVoters.length + ' 人投票：' + voterNames.map(esc).join('、') + '</p>';
+var html = '<p class="tsum">共 ' + pageVoters.length + ' 人投票：' + voterNames.map(esc).join('、') + '</p>';
 rows.forEach(function(r, idx){
 html += '<div class="trow' + (r.count === maxVotes? ' top': '') + '"><span class="rank">' + (idx+1) + '</span>' +
 '<span class="tname">' + esc(PLACES[r.id].name) + '</span>' +
@@ -634,9 +725,11 @@ document.getElementById('logoutBtn').classList.toggle('hidden', !me);
 document.getElementById('adminBtn').classList.toggle('hidden', !(me && me.isAdmin));
 if(votes){
 selected = {};
-votes.forEach(function(id){ if(PLACES[id]) selected[id] = true;});
+votes.forEach(function(id){ if(/^[pi]\d+$/.test(id)) selected[id] = true;});   // Sheet 地點的目錄可能還沒載入，先全部保留
 updateCount(); renderPlaces();
 }
+if(me){ loadCatalog(); loadPlan(); }
+else { catalog = null; rebuildPages(null); renderAll(); }
 }
 var dlg = document.getElementById('authDlg');
 function setAuthMode(mode){
@@ -723,11 +816,12 @@ setMe(data.user, data.user? data.myVotes: null);
 }).catch(function(){});
 }
 
-document.getElementById('refreshBtn').addEventListener('click', function(){ loadTotals(true);});
+document.getElementById('refreshBtn').addEventListener('click', function(){ loadTotals(true); loadCatalog();});
 
 document.getElementById('diceBtn').addEventListener('click', function(){
-var ids = Object.keys(serverCounts).filter(function(id){ return PLACES[id] && serverCounts[id] > 0;});
-if(!ids.length){ toast('tallyToast','目前還沒有票數可以抽選'); return;}
+var inPage = {}; curPage().places.forEach(function(pl){ inPage[pl.id] = true;});
+var ids = Object.keys(serverCounts).filter(function(id){ return inPage[id] && serverCounts[id] > 0;});
+if(!ids.length){ toast('tallyToast','這一頁還沒有票數可以抽選'); return;}
 var max = Math.max.apply(null, ids.map(function(id){ return serverCounts[id];}));
 var top = ids.filter(function(id){ return serverCounts[id]===max;});
 var pick = top[Math.floor(Math.random()*top.length)];
@@ -747,31 +841,309 @@ html += '<div class="post"><div class="pauthor">@' + esc(p.author) + multi + '</
 document.getElementById('postlist').innerHTML = html;
 }
 
-// ---------- 行程（Trello 式看板預覽）：候選池依票數排序，每日欄位之後由 agent 排入 ----------
+// ---------- 投票頁（內建收藏 + Muse 匯入的 Sheet）----------
+function fmtTime(ms){
+if(!ms) return '';
+var d = new Date(ms), p = function(n){ return (n<10? '0': '') + n;};
+return (d.getMonth()+1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function renderAll(){ renderPageBar(); renderPlaces(); renderLive(); renderPlan(); updateCardCounts(); updateCount();}
+function renderPageBar(){
+var bar = document.getElementById('pagebar');
+var html = PAGES.map(function(pg){
+return '<button type="button" class="pchip' + (pg.status==='error'? ' bad': '') + '" data-page="' + esc(pg.id) + '" aria-pressed="' + (pg.id===curPageId) + '">' +
+(pg.status==='error'? '⚠ ': '') + esc(pg.title) + '<small>' + pg.places.length + '</small></button>';
+}).join('');
+if(!me) html += '<span class="empty" style="padding:0">登入後可看到 Muse 匯入的其他投票頁</span>';
+bar.innerHTML = html;
+var chips = bar.querySelectorAll('[data-page]');
+for(var i=0;i<chips.length;i++) chips[i].addEventListener('click', function(){
+curPageId = this.getAttribute('data-page');
+filter = 'all';
+var fb = document.querySelectorAll('.fbtn[data-filter]');
+for(var k=0;k<fb.length;k++) fb[k].setAttribute('aria-pressed', fb[k].getAttribute('data-filter')==='all'? 'true': 'false');
+document.getElementById('search').value = '';
+document.getElementById('diceOut').textContent = '';
+renderAll();
+});
+renderSyncBar();
+}
+function renderSyncBar(){
+var el = document.getElementById('syncbar');
+if(!me){ el.innerHTML = ''; return;}
+var sy = catalog && catalog.sync;
+var h = '';
+if(sy && sy.lastSyncAt) h += '<span>Sheet 上次同步：' + esc(fmtTime(sy.lastSyncAt)) + '（每小時自動同步）</span>';
+else if(sy && !sy.configured) h += '<span>網站還沒設定 Google 服務帳號，無法同步 Sheet。</span>';
+else h += '<span>還沒有匯入任何 Sheet。</span>';
+if(sy && sy.configured) h += '<button type="button" class="smallbtn" id="syncBtn2">立即同步</button>';
+h += '<button type="button" class="smallbtn" id="importBtn">匯入 Muse 的表格…</button>';
+el.innerHTML = h;
+var b = document.getElementById('syncBtn2'); if(b) b.addEventListener('click', function(){ doSync(this);});
+document.getElementById('importBtn').addEventListener('click', openSyncDlg);
+}
+function loadCatalog(){
+if(!me) return Promise.resolve();
+return api('GET','/api/catalog').then(function(d){
+if(!d.ok) return;
+catalog = d;
+rebuildPages(d);
+renderAll();
+if(syncDlg.open) renderSyncDlg();
+}).catch(function(){});
+}
+function doSync(btn){
+if(btn){ btn.disabled = true; btn.textContent = '同步中…';}
+return api('POST','/api/sync').then(function(d){
+if(d.ok){ catalog = d; rebuildPages(d); renderAll(); if(syncDlg.open) renderSyncDlg(); setVoteStatus('已同步 Sheet', false);}
+else setVoteStatus(d.error || '同步失敗', true);
+if(btn){ btn.disabled = false; btn.textContent = '立即同步';}
+}).catch(function(){ setVoteStatus('同步失敗（網路異常）', true); if(btn){ btn.disabled = false; btn.textContent = '立即同步';}});
+}
+
+// ---------- 匯入 Sheet 彈出視窗：提示詞 + 貼連結 + 同步 ----------
+var syncDlg = document.getElementById('syncDlg');
+var saEmail = null, saConfigured = false;
+function buildPrompt(){
+var email = saEmail || '（網站管理者還沒設定 Google 服務帳號，請先完成設定再複製這段提示詞）';
+return [
+'我要把你整理的旅遊景點放到朋友一起投票的網站。請幫我建立（或更新）一份 Google 試算表，規則如下：',
+'',
+'【檔案結構】',
+'1. 一個試算表檔案可以有多張工作表。每一張工作表 = 網站上的一個投票頁，工作表名稱 = 投票頁標題（例如「台南美食」「台南景點」）。',
+'2. 名稱開頭是底線 _ 的工作表（例如「_說明」）網站會略過，可以拿來放備註。',
+'3. 要給網站看的工作表請不要隱藏。',
+'',
+'【每張工作表的欄位】',
+'第 1 列是表頭，必須有下面 7 個欄位名稱（名稱一個字都不能改；順序不拘；想多加欄位可以，網站會忽略）：',
+'id ｜ 店名 ｜ 地址 ｜ 重點摘要 ｜ 標籤 ｜ 貼文網址 ｜ 更新時間',
+'第 2 列起一列一個地點：',
+'- id：必填，每個地點固定且在同一張工作表內不重複。之後更新表格時 id 絕對不能變，網站靠它保留大家已經投的票。建議用「貼文網址 + 店名」算出的 SHA-1 前 10 碼；算不出來就自己編固定代號（例如 tn-001），只能新增、不能重新編號。',
+'- 店名：必填。',
+'- 地址：完整地址，不確定就留空。',
+'- 重點摘要：一兩句話（約 100 字內）。',
+'- 標籤：用逗號分隔，例如「甜點,豆花」。',
+'- 貼文網址：來源貼文（Instagram 等）的 https 連結，沒有就留空。',
+'- 更新時間：這一列最後更新日，格式 YYYY-MM-DD。',
+'每張工作表最多 1000 列、26 欄以內。',
+'',
+'【分享（重要）】',
+'建好之後，把這份試算表「共用」給下面這個 email，權限選「檢視者」：',
+email,
+'請不要設成「知道連結的任何人都能查看」，保持不公開。',
+'',
+'【回傳】',
+'請把試算表的網址（docs.google.com/spreadsheets/d/…）貼回給我。',
+'',
+'【之後更新】',
+'之後有新增或修改，請直接改同一份試算表，不要另外建新檔案、不要改 id。網站每小時會自動同步一次。'
+].join('\n');
+}
+function renderSyncDlg(){
+var pt = document.getElementById('promptText'); pt.value = buildPrompt(); pt.scrollTop = 0;
+document.getElementById('copyPrompt').disabled = !saConfigured;
+var canAdd = !!(me && me.perms && me.perms.addSheet);
+document.getElementById('addSheetBox').classList.toggle('hidden', !canAdd);
+document.getElementById('addSheetNote').classList.toggle('hidden', canAdd);
+document.getElementById('syncNow').classList.toggle('hidden', !saConfigured);
+var box = document.getElementById('sheetList');
+var sheets = (catalog && catalog.sheets) || [];
+if(!sheets.length){ box.innerHTML = '<p class="empty">還沒有加入任何表格。</p>'; return;}
+box.innerHTML = sheets.map(function(sh){
+var n = ((catalog.pages) || []).filter(function(p){ return p.sheetId === sh.id;}).length;
+return '<div class="sheetrow"><div class="sinfo"><b>' + esc(sh.title || '（未命名）') + '</b>・' + n + ' 個投票頁<br>' +
+'<a href="' + esc(sh.url) + '" target="_blank" rel="noopener">開啟 Sheet ↗</a>' +
+(sh.addedBy? '・加入者 ' + esc(sh.addedBy): '') +
+'・' + (sh.lastSyncedAt? '上次同步 ' + esc(fmtTime(sh.lastSyncedAt)): '尚未同步成功') +
+(sh.lastError? '<br><span class="serr">⚠ ' + esc(sh.lastError) + '</span>': '') + '</div>' +
+(canAdd? '<button type="button" class="smallbtn" data-rmsheet="' + sh.id + '">移除</button>': '') + '</div>';
+}).join('');
+var rms = box.querySelectorAll('[data-rmsheet]');
+for(var i=0;i<rms.length;i++) rms[i].addEventListener('click', function(){
+if(!window.confirm('移除這份表格？它的投票頁會隱藏，但票會保留；之後再貼同一個連結就會恢復。')) return;
+api('POST','/api/sheets/remove',{id:Number(this.getAttribute('data-rmsheet'))}).then(function(d){
+if(d.ok){ catalog = d; rebuildPages(d); renderAll(); renderSyncDlg();}
+else document.getElementById('syncMsg').textContent = d.error || '移除失敗';
+});
+});
+}
+function openSyncDlg(){
+if(!me){ openAuth('login'); return;}
+document.getElementById('syncMsg').textContent = '';
+document.getElementById('copyToast').textContent = '';
+renderSyncDlg();
+if(typeof syncDlg.showModal === 'function') syncDlg.showModal(); else syncDlg.setAttribute('open','');
+api('GET','/api/sheets/config').then(function(d){
+if(!d.ok) return;
+saEmail = d.serviceAccountEmail; saConfigured = !!d.configured;
+renderSyncDlg();
+});
+loadCatalog();
+}
+document.getElementById('copyPrompt').addEventListener('click', function(){
+var ta = document.getElementById('promptText');
+var done = function(){ toast('copyToast','已複製，貼給 Muse 就可以了');};
+if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(ta.value).then(done, function(){ ta.select(); document.execCommand('copy'); done();});
+else { ta.select(); try{ document.execCommand('copy'); done();}catch(e){ toast('copyToast','請手動全選複製');} }
+});
+document.getElementById('addSheetBtn').addEventListener('click', function(){
+var btn = this, input = document.getElementById('sheetUrl'), msg = document.getElementById('syncMsg');
+if(!input.value.trim()){ msg.textContent = '請貼上 Muse 回傳的 Google 試算表連結'; return;}
+btn.disabled = true; btn.textContent = '同步中…'; msg.textContent = ''; msg.classList.remove('okmsg');
+api('POST','/api/sheets',{url:input.value.trim()}).then(function(d){
+btn.disabled = false; btn.textContent = '加入並同步';
+if(d.ok){ input.value = ''; catalog = d; rebuildPages(d); renderAll(); renderSyncDlg(); msg.classList.add('okmsg'); msg.textContent = '已加入並同步，各工作表已變成投票頁。';}
+else { msg.classList.remove('okmsg'); msg.textContent = d.error || '加入失敗';}
+}).catch(function(){ btn.disabled = false; btn.textContent = '加入並同步'; msg.textContent = '網路異常，請再試一次';});
+});
+document.getElementById('syncNow').addEventListener('click', function(){ doSync(this);});
+document.getElementById('syncClose').addEventListener('click', function(){ syncDlg.close();});
+
+// ---------- 行程：選投票頁 → 候選池（票數>0）→ 排進第幾天；所有登入者共同編輯 ----------
+var planData = {days:3, items:[]};
+var planPageSel = null;   // null = 全部投票頁
+try{ planPageSel = JSON.parse(localStorage.getItem('planPages') || 'null'); }catch(e){}
+var dragId = null, planBusy = false;
+function planPageOn(id){ return !planPageSel || planPageSel.indexOf(id) !== -1;}
+function loadPlan(){
+return api('GET','/api/plan').then(function(d){
+if(!d.ok) return;
+var changed = JSON.stringify(d) !== JSON.stringify({ok:true, days:planData.days, items:planData.items});
+planData = {days:d.days, items:d.items};
+if(changed && !dragId) renderPlan();
+}).catch(function(){});
+}
+function planMove(placeId, day, index){
+if(!me){ openAuth('login'); return;}
+api('POST','/api/plan/move',{placeId:placeId, day:day, index:index}).then(function(d){
+if(d.ok){ planData = {days:d.days, items:d.items}; renderPlan();}
+else toast('planToast', d.error || '移動失敗');
+}).catch(function(){ toast('planToast','網路異常，請再試一次');});
+}
+function dayList(day){
+return planData.items.filter(function(it){ return it.day === day;}).sort(function(a,b){ return a.pos - b.pos;});
+}
+function planCardHtml(id, day, idx, len){
+var pl = PLACES[id];
+var votes = serverCounts[id] || 0;
+var voters = [];
+serverVoters.forEach(function(v){ if((v.placeIds || []).indexOf(id) !== -1) voters.push(v.nickname);});
+var canEdit = !!(me && me.perms && me.perms.editPlan);
+var opts = '<option value=""' + (day? '': ' selected') + '>候選池</option>';
+for(var d=1; d<=planData.days; d++) opts += '<option value="' + d + '"' + (day===d? ' selected': '') + '>第 ' + d + ' 天</option>';
+var pageName = ''; PAGES.forEach(function(pg){ if(pg.id === PLACE_PAGE[id]) pageName = pg.title;});
+return '<div class="pcard" data-pid="' + esc(id) + '"' + (canEdit? ' draggable="true"': '') + '><b>' + esc(pl.name) + '</b>' +
+'<span><span class="pv">' + votes + ' 票</span>' + (voters.length? '・' + voters.map(esc).join('、'): '') + '</span>' +
+'<small class="pplace">' + esc(pageName) + '</small>' +
+(canEdit? '<div class="pctl"><select data-moveto="' + esc(id) + '" aria-label="排到哪一天">' + opts + '</select>' +
+(day? '<button type="button" class="mini" data-up="' + esc(id) + '" aria-label="往前"' + (idx===0? ' disabled': '') + '>↑</button>' +
+'<button type="button" class="mini" data-down="' + esc(id) + '" aria-label="往後"' + (idx===len-1? ' disabled': '') + '>↓</button>': '') + '</div>': '') + '</div>';
+}
 function renderPlan(){
 var board = document.getElementById('board');
-var ids = Object.keys(serverCounts).filter(function(id){ return PLACES[id] && serverCounts[id] > 0;});
-ids.sort(function(a,b){ return serverCounts[b] - serverCounts[a] || parseInt(a.slice(1)) - parseInt(b.slice(1));});
-var votersByPlace = {};
-serverVoters.forEach(function(v){ (v.placeIds || []).forEach(function(id){ (votersByPlace[id] = votersByPlace[id] || []).push(v.nickname);});});
-var html = '<div class="col pool"><h3>候選池 <small>' + ids.length + ' 個地點・依票數</small></h3>';
-if(!serverLoaded) html += '<div class="dropzone">正在載入票數…</div>';
-else if(!ids.length) html += '<div class="dropzone">還沒有人投票。到「投票」頁勾選地點後，這裡會出現。</div>';
-ids.forEach(function(id){
-var v = votersByPlace[id] || [];
-html += '<div class="pcard"><b>' + esc(PLACES[id].name) + '</b><span><span class="pv">' + serverCounts[id] + ' 票</span>' + (v.length? '・' + v.map(esc).join('、'): '') + '</span></div>';
+var canEdit = !!(me && me.perms && me.perms.editPlan);
+document.getElementById('planLogin').classList.toggle('hidden', !!me);
+document.getElementById('addDayBtn').classList.toggle('hidden', !canEdit);
+document.getElementById('delDayBtn').classList.toggle('hidden', !canEdit);
+// 選投票頁
+var pp = document.getElementById('planPages');
+pp.innerHTML = PAGES.map(function(pg){
+return '<button type="button" class="pchip" data-planpage="' + esc(pg.id) + '" aria-pressed="' + planPageOn(pg.id) + '">' + esc(pg.title) + '<small>' + pg.places.length + '</small></button>';
+}).join('');
+var pcs = pp.querySelectorAll('[data-planpage]');
+for(var i=0;i<pcs.length;i++) pcs[i].addEventListener('click', function(){
+var id = this.getAttribute('data-planpage');
+var cur = planPageSel || PAGES.map(function(pg){ return pg.id;});
+planPageSel = cur.indexOf(id) !== -1? cur.filter(function(x){ return x !== id;}): cur.concat([id]);
+try{ localStorage.setItem('planPages', JSON.stringify(planPageSel)); }catch(e){}
+renderPlan();
 });
+// 候選池 = 所選頁面裡票數 > 0、還沒排進行程的地點
+var placed = {};
+planData.items.forEach(function(it){ placed[it.placeId] = true;});
+var pool = Object.keys(serverCounts).filter(function(id){ return PLACES[id] && serverCounts[id] > 0 && !placed[id] && planPageOn(PLACE_PAGE[id]);});
+pool.sort(function(a,b){ return serverCounts[b] - serverCounts[a] || parseInt(a.slice(1)) - parseInt(b.slice(1));});
+var html = '<div class="col pool" data-drop="pool"><h3>候選池 <small>' + pool.length + ' 個地點・依票數</small></h3>';
+if(!serverLoaded) html += '<div class="dropzone">正在載入票數…</div>';
+else if(!pool.length) html += '<div class="dropzone">' + (Object.keys(placed).length? '候選都排進行程了': '所選的投票頁還沒有人投票') + '</div>';
+pool.forEach(function(id){ html += planCardHtml(id, 0, 0, 0);});
 html += '</div>';
-for(var d=1; d<=3; d++){
-html += '<div class="col"><h3>第 ' + d + ' 天 <small>0 個地點</small></h3><div class="dropzone">尚未安排</div></div>';
+for(var d=1; d<=planData.days; d++){
+var list = dayList(d).filter(function(it){ return PLACES[it.placeId];});
+html += '<div class="col" data-drop="' + d + '"><h3>第 ' + d + ' 天 <small>' + list.length + ' 個地點</small></h3>';
+if(!list.length) html += '<div class="dropzone">' + (canEdit? '把地點拖到這裡，或用下拉選單排進來': '尚未安排') + '</div>';
+list.forEach(function(it, idx){ html += planCardHtml(it.placeId, d, idx, list.length);});
+html += '</div>';
 }
 board.innerHTML = html;
-document.getElementById('poolN').textContent = ids.length || '';
+var n = 0; for(var k in PLACES) if(serverCounts[k] > 0) n++;
+document.getElementById('poolN').textContent = pool.length || '';
 }
+var boardEl = document.getElementById('board');
+boardEl.addEventListener('change', function(e){
+var id = e.target.getAttribute && e.target.getAttribute('data-moveto');
+if(!id) return;
+planMove(id, e.target.value? Number(e.target.value): null);
+});
+boardEl.addEventListener('click', function(e){
+var b = e.target.closest && e.target.closest('[data-up],[data-down]');
+if(!b) return;
+var id = b.getAttribute('data-up') || b.getAttribute('data-down');
+var it = planData.items.filter(function(x){ return x.placeId === id;})[0];
+if(!it) return;
+var idx = dayList(it.day).map(function(x){ return x.placeId;}).indexOf(id);
+planMove(id, it.day, b.hasAttribute('data-up')? idx - 1: idx + 1);
+});
+boardEl.addEventListener('dragstart', function(e){
+var c = e.target.closest && e.target.closest('.pcard[data-pid]');
+if(!c) return;
+dragId = c.getAttribute('data-pid');
+c.classList.add('dragging');
+try{ e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; }catch(err){}
+});
+boardEl.addEventListener('dragend', function(){ dragId = null; renderPlan();});
+boardEl.addEventListener('dragover', function(e){
+if(!dragId) return;
+var col = e.target.closest && e.target.closest('[data-drop]');
+if(!col) return;
+e.preventDefault();
+var cols = boardEl.querySelectorAll('.col');
+for(var i=0;i<cols.length;i++) cols[i].classList.toggle('dragover', cols[i] === col);
+});
+boardEl.addEventListener('drop', function(e){
+if(!dragId) return;
+var col = e.target.closest && e.target.closest('[data-drop]');
+if(!col) return;
+e.preventDefault();
+var id = dragId; dragId = null;
+var target = col.getAttribute('data-drop');
+var day = target === 'pool'? null: Number(target);
+var index;
+var overCard = e.target.closest('.pcard[data-pid]');
+if(day && overCard && overCard.getAttribute('data-pid') !== id){
+index = dayList(day).map(function(x){ return x.placeId;}).filter(function(x){ return x !== id;}).indexOf(overCard.getAttribute('data-pid'));
+}
+planMove(id, day, index);
+});
+document.getElementById('addDayBtn').addEventListener('click', function(){
+api('POST','/api/plan/days',{days:planData.days + 1}).then(function(d){
+if(d.ok){ planData = {days:d.days, items:d.items}; renderPlan();} else toast('planToast', d.error || '失敗');
+});
+});
+document.getElementById('delDayBtn').addEventListener('click', function(){
+api('POST','/api/plan/days',{days:planData.days - 1}).then(function(d){
+if(d.ok){ planData = {days:d.days, items:d.items}; renderPlan();} else toast('planToast', d.error || '失敗');
+});
+});
+// 看行程頁時，每 15 秒更新一次別人的編輯和票數；Sheet 目錄每 5 分鐘更新一次
+setInterval(function(){ if(curView === 'plan' && !dragId){ loadPlan(); loadTotals(false);} }, 15000);
+setInterval(function(){ if(me && !document.hidden) loadCatalog(); }, 300000);
+
 
 // ---------- 分頁（#vote / #plan） ----------
 function setView(view, push){
 if(view !== 'plan') view = 'vote';
+curView = view;
 document.getElementById('viewVote').classList.toggle('hidden', view !== 'vote');
 document.getElementById('viewPlan').classList.toggle('hidden', view !== 'plan');
 document.getElementById('savebox').classList.toggle('hidden', view !== 'vote');
@@ -779,6 +1151,7 @@ document.getElementById('hero').classList.toggle('hidden', view !== 'vote');
 document.getElementById('tabVote').setAttribute('aria-selected', view==='vote'? 'true': 'false');
 document.getElementById('tabPlan').setAttribute('aria-selected', view==='plan'? 'true': 'false');
 if(view !== 'vote') setDrawer(false);
+if(view === 'plan'){ loadPlan(); loadTotals(false); if(me) loadCatalog();}
 if(push && location.hash !== '#' + view) history.replaceState(null, '', '#' + view);
 if(push) window.scrollTo(0, 0);
 }
@@ -804,12 +1177,14 @@ function syncNavH(){ document.documentElement.style.setProperty('--nav-h', navEl
 syncNavH();
 if('ResizeObserver' in window) new ResizeObserver(syncNavH).observe(navEl); else window.addEventListener('resize', syncNavH);
 
+renderPageBar();
 renderPlaces();
 renderPosts();
 renderPlan();
 setView(location.hash.slice(1), false);
 loadMe();
 loadTotals(false);
+loadPlan();
 </script>
 </body>
 </html>
