@@ -264,7 +264,10 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .pcard small.pplace{display:block;font-size:.75rem;color:var(--ink2)}
 .sheetrow{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:.88rem}
 .sheetrow .sinfo{flex:1;min-width:0;overflow-wrap:anywhere}
-.sheetrow .serr{color:var(--bad-ink);font-weight:700}
+.sumtbl{width:100%;border-collapse:collapse;font-size:.85rem}
+.sumtbl th,.sumtbl td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+.sumtbl th{color:var(--ink2);font-weight:500}
+.sheetrow .serr,.sumtbl .serr{color:var(--bad-ink);font-weight:700}
 dialog.auth.wide{width:min(660px,94vw);max-height:92vh;overflow:auto}
 .auth textarea{width:100%;min-height:15em;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;font-size:.85rem;line-height:1.55;resize:vertical}
 
@@ -416,6 +419,8 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <p class="err" id="syncMsg" aria-live="polite"></p>
 <label>已加入的表格</label>
 <div id="sheetList"></div>
+<label>匯入摘要（拿來和 Muse 回報的數字核對）</label>
+<div id="importSummary"></div>
 <div class="row"><button type="button" class="btn tealbtn" id="syncNow">立即同步</button><button type="button" class="btn ghost" id="syncClose" style="color:var(--ink)">關閉</button></div>
 </dialog>
 
@@ -462,10 +467,15 @@ var curPageId = '';
 var catalog = null;     // /api/catalog 的結果（要登入）
 var curView = 'vote';
 function toPlace(it){
-var ig = /^https:\/\/(?:www\.)?instagram\.com\/(reel|p|tv)\/([\w-]+)/.exec(it.postUrl || '');
+// 一個地點可以有多個來源貼文（同一家店出現在好幾支影片）：postUrls 與 postTitles 一一對應
+var urls = it.postUrls || (it.postUrl? [it.postUrl]: []);
+var titles = it.postTitles || [it.postTitle || ''];
+var posts = urls.map(function(u, i){
+var ig = /^https:\/\/(?:www\.)?instagram\.com\/(reel|p|tv)\/([\w-]+)/.exec(u);
+return {url:u, title:titles[i] || '', embed_url: ig? 'https://www.instagram.com/' + ig[1] + '/' + ig[2] + '/embed/': ''};
+});
 return {id:it.id, name:it.name, address:it.address, map_url:it.mapUrl, map_unverified:!it.address, needs_check:false,
-note_zh:it.summary, tags:it.tags || [], postTitle:it.postTitle || '',
-extPosts: it.postUrl? [{url:it.postUrl, embed_url: ig? 'https://www.instagram.com/' + ig[1] + '/' + ig[2] + '/embed/': ''}]: []};
+note_zh:it.summary, tags:it.tags || [], postTitle:titles[0] || '', extPosts:posts};
 }
 function rebuildPages(cat){
 PAGES = [];
@@ -564,15 +574,16 @@ ps.forEach(function(p){ (byUrl[p.url] = byUrl[p.url] || []).push(pl);});
 var groupsDone = {};
 pg.places.forEach(function(pl){
 var ps = postsOf[pl.id];
-var multiPost = null, singles = [];
-ps.forEach(function(p){ if(byUrl[p.url].length > 1){ if(!multiPost) multiPost = p;} else singles.push(p);});
+var multiPosts = [], singles = [];
+ps.forEach(function(p){ if(byUrl[p.url].length > 1) multiPosts.push(p); else singles.push(p);});
+var multiPost = multiPosts[0] || null;
 if(filter==='multi' &&!multiPost) return;
 if(q){
-var hay = (pl.name + ' ' + (pl.address||'') + ' ' + (pl.note_zh||'') + ' ' + (pl.postTitle||'') + ' ' + (pl.tags||[]).join(' ')).toLowerCase();
+var hay = (pl.name + ' ' + (pl.address||'') + ' ' + (pl.note_zh||'') + ' ' + ps.map(function(p){ return p.title;}).join(' ') + ' ' + (pl.tags||[]).join(' ')).toLowerCase();
 if(hay.indexOf(q) === -1) return;
 }
 shown++;
-// 1) 一般卡片：只有這個地點自己的貼文（或沒有貼文）。filter=multi 時只看影片卡。
+// 1) 一般卡片：這個地點有自己獨有的貼文（或完全沒有貼文）。filter=multi 時只看影片卡。
 if((singles.length || !multiPost) && filter !== 'multi'){
 var srcHtml = '';
 if(singles.length){
@@ -592,13 +603,15 @@ placeMapLink(pl) +
 '<div class="meta">' + placeBadges(pl) + '</div>' +
 srcHtml + '</article>';
 }
-// 2) 影片卡：左邊一支影片，右邊列出它提到的所有地點，邊看邊投
-if(multiPost && !groupsDone[multiPost.url]){
-groupsDone[multiPost.url] = true;
-var rows = byUrl[multiPost.url];
-html += '<article class="card group" data-group="' + esc(multiPost.url) + '">' +
-'<div class="gvideo"><div class="ghead">' + groupTitle(rows) + '</div>' +
-'<div class="src">' + embedHtml(multiPost) + '</div></div>' +
+// 2) 影片卡：每一支「提到 2 個以上地點」的影片一張，列出它提到的所有地點，邊看邊投。
+//    同一個地點出現在幾支影片，就會出現在幾張影片卡裡；勾選會同步（投票是依地點，不是依卡片）
+multiPosts.forEach(function(mp){
+if(groupsDone[mp.url]) return;
+groupsDone[mp.url] = true;
+var rows = byUrl[mp.url];
+html += '<article class="card group" data-group="' + esc(mp.url) + '">' +
+'<div class="gvideo"><div class="ghead">' + groupTitle(rows, mp.url) + '</div>' +
+'<div class="src">' + embedHtml(mp) + '</div></div>' +
 '<div class="gplaces">' +
 rows.map(function(r){
 var rOn = !!selected[r.id];
@@ -608,7 +621,7 @@ return '<div class="gplace' + (rOn? ' selected': '') + '" data-sel>' +
 placeMapLink(r) +
 '<div class="meta">' + placeBadges(r) + '</div></div>';
 }).join('') + '</div></article>';
-}
+});
 });
 document.getElementById('grid').innerHTML = html;
 document.getElementById('noResult').classList.toggle('hidden', shown > 0);
@@ -618,9 +631,9 @@ updateCardCounts();
 }
 
 // 影片卡標題：用 Sheet「貼文標題」欄（同一支影片的列填一樣的標題），副標題是地點數；沒填就用預設
-function groupTitle(rows){
+function groupTitle(rows, url){
 var t = '';
-rows.forEach(function(r){ if(!t && r.postTitle) t = r.postTitle;});
+rows.forEach(function(r){ (r.extPosts || []).forEach(function(p){ if(!t && p.url === url && p.title) t = p.title;});});
 return '<h3 class="gtitle">' + esc(t || '一支影片') + '</h3><span class="gsub">' + rows.length + ' 個地點</span>';
 }
 
@@ -943,7 +956,7 @@ var by = {}, order = [];
 curPage().places.forEach(function(pl){
 (pl.extPosts || []).forEach(function(p){
 if(!by[p.url]){ by[p.url] = {url:p.url, title:'', names:[]}; order.push(p.url);}
-if(!by[p.url].title && pl.postTitle) by[p.url].title = pl.postTitle;
+if(!by[p.url].title && p.title) by[p.url].title = p.title;
 by[p.url].names.push(pl.name);
 });
 });
@@ -1029,19 +1042,31 @@ return [
 '3. 要給網站看的工作表請不要隱藏。',
 '',
 '【每張工作表的欄位】',
-'第 1 列是表頭，必須有下面 7 個欄位名稱（名稱一個字都不能改；順序不拘；想多加欄位可以，網站會忽略）：',
-'id ｜ 店名 ｜ 地址 ｜ 重點摘要 ｜ 標籤 ｜ 貼文網址 ｜ 更新時間',
-'另外請加上第 8 欄「貼文標題」（網站會用它當影片卡的標題，沒有這欄也能運作）。',
-'第 2 列起一列一個地點：',
-'- id：必填，每個地點固定且在同一張工作表內不重複。之後更新表格時 id 絕對不能變，網站靠它保留大家已經投的票。建議用「貼文網址 + 店名」算出的 SHA-1 前 10 碼；算不出來就自己編固定代號（例如 tn-001），只能新增、不能重新編號。',
+'第 1 列是表頭，必須有下面 8 個欄位名稱（名稱一個字都不能改；順序不拘；想多加欄位可以，網站會忽略）：',
+'id ｜ 店名 ｜ 地址 ｜ 重點摘要 ｜ 標籤 ｜ 貼文網址 ｜ 貼文標題 ｜ 更新時間',
+'第 2 列起，一列 = 一個「地點」（不是一支影片）：',
+'- id：必填。每個地點一個固定代號，同一張工作表內不重複。新地點才給新 id，用 tn-001、tn-002 這種流水號：只增不減、不重新編號、不重複使用已刪除的號碼。更新表格時既有的 id 絕對不能變，網站靠它保留大家已經投的票。',
 '- 店名：必填。',
 '- 地址：完整地址，不確定就留空。',
 '- 重點摘要：一兩句話（約 100 字內）。',
 '- 標籤：用逗號分隔，例如「甜點,豆花」。',
-'- 貼文網址：來源貼文（Instagram 等）的 https 連結，沒有就留空。',
+'- 貼文網址：這個地點出現過的來源貼文（Instagram 等）https 連結，沒有就留空。同一個地點出現在好幾支影片時，仍然只有一列，把所有連結放在同一格，一行一個（格內換行）。',
+'- 貼文標題：對應上面每個連結的貼文／影片標題（貼文文案第一句，或影片畫面上的標題；30 字內，不要自己改寫），一行一個，第 N 行標題對應第 N 行連結。沒有標題的連結留空行。',
 '- 更新時間：這一列最後更新日，格式 YYYY-MM-DD。',
-'- 貼文標題：來源貼文／影片本身的標題（貼文文案的第一句，或影片畫面上的標題；30 字內，不要自己改寫）。同一支影片提到多個地點時，那幾列的「貼文網址」和「貼文標題」要填完全一樣，網站會把它們合成一張影片卡。沒有標題就留空。',
 '每張工作表最多 1000 列、26 欄以內。',
+'',
+'【同一個地點不能有兩列（重要）】',
+'一支影片提到好幾個地點是正常的：每個地點各一列，它們的「貼文網址」填同一個連結，網站會自動把它們合成一張影片卡。反過來，同一家店出現在好幾支影片時，只能有一列，把各支影片的連結都放進那一列的「貼文網址」。新增地點前，先在該工作表檢查店名＋地址是否已經有了（不同寫法、分店也要判斷）；已經有的，只在那一列的「貼文網址」「貼文標題」各加一行。',
+'',
+'【完成後自我檢查（請把結果貼回給我）】',
+'對每一張要給網站看的工作表，回報：',
+'1. 地點列數（不含表頭）。',
+'2. id 有沒有重複（應為 0 個重複）。',
+'3. 店名＋地址相同或只是寫法不同的重複列有幾組（應為 0 組）。',
+'4. 「貼文網址」是空的列有幾列。',
+'5. 「貼文網址」行數和「貼文標題」行數不一致的列有幾列（應為 0 列）。',
+'6. 貼文網址去重後共有幾個不同的連結（= 幾支影片／貼文）。',
+'我會拿這些數字和網站匯入後顯示的摘要核對。',
 '',
 '【分享（重要）】',
 '建好之後，把這份試算表「共用」給下面這個 email，權限選「檢視者」：',
@@ -1062,6 +1087,15 @@ var canAdd = !!(me && me.perms && me.perms.addSheet);
 document.getElementById('addSheetBox').classList.toggle('hidden', !canAdd);
 document.getElementById('addSheetNote').classList.toggle('hidden', canAdd);
 document.getElementById('syncNow').classList.toggle('hidden', !saConfigured);
+var sum = document.getElementById('importSummary');
+var pgs = (catalog && catalog.pages) || [];
+sum.innerHTML = pgs.length? '<table class="sumtbl"><tr><th>投票頁</th><th>地點</th><th>貼文</th><th>影片卡</th><th>重複疑慮</th></tr>' + pgs.map(function(pg){
+var urls = {}, multi = {}, per = {};
+pg.items.forEach(function(it){ (it.postUrls || []).forEach(function(u){ urls[u] = true; per[u] = (per[u] || 0) + 1;});});
+var cards = Object.keys(per).filter(function(u){ return per[u] > 1;}).length;
+var dup = /可能重複的地點 (\d+) 組/.exec(pg.warn || '');
+return '<tr><td>' + esc(pg.title) + (pg.status==='error'? ' ⚠': '') + '</td><td>' + pg.items.length + '</td><td>' + Object.keys(urls).length + '</td><td>' + cards + '</td><td>' + (dup? '<b class="serr">' + dup[1] + ' 組</b>': '0') + '</td></tr>';
+}).join('') + '</table>': '';
 var box = document.getElementById('sheetList');
 var sheets = (catalog && catalog.sheets) || [];
 if(!sheets.length){ box.innerHTML = '<p class="empty">還沒有加入任何表格。</p>'; return;}
