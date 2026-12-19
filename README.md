@@ -6,6 +6,14 @@
 - 前端：`public/index.html`（地點資料內嵌在檔案裡的 `var DATA = …`）。
 - 註冊需要邀請碼（`INVITE_CODE`）；設 `REGISTRATION=closed` 則完全關閉註冊。管理者（`ADMIN_USERS`）登入後，底部有「管理成員」可以幫忘記密碼的朋友重設密碼。
 
+## Muse 的 Google Sheet 同步
+
+Muse 建好 Google Sheet（一個檔案多張工作表，每張＝一個投票頁）並分享給網站的服務帳號後，管理者在網站上按「匯入 Muse 的表格…」貼上連結，之後每小時自動同步。畫面上的彈出視窗有給 Muse 的提示詞（含欄位格式）。
+
+- 設定服務帳號與金鑰：[docs/google-service-account.md](docs/google-service-account.md)（金鑰放 NAS 的 `data/google-sa.json`，不進 repo）
+- 設計意圖與未來權限分級：[docs/intent.md](docs/intent.md)
+- 「行程」頁：選投票頁 → 票數>0 的地點進候選池 → 所有登入者共同排第幾天、順序。
+
 ## 在 NAS 上架起來
 
 NAS 需要能跑 Docker Compose（Synology Container Manager、QNAP Container Station、Unraid、一般 Linux 都可以）。
@@ -76,5 +84,13 @@ INVITE_CODE=abc ADMIN_USERS=ethan node server.js   # 需要 Node 22.13 以上
 | GET | `/api/votes` | 開票結果 `{counts, voters}` |
 | PUT | `/api/votes` | `{placeIds: [...]}`，整份覆蓋自己的投票 |
 | POST | `/api/password` | `{oldPassword, newPassword}` |
+| GET | `/api/sheets/config` | 登入者：服務帳號 email（放進給 Muse 的提示詞） |
+| GET | `/api/catalog` | 登入者：Sheet 匯入的投票頁與地點、同步狀態 |
+| POST | `/api/sheets` | 管理者：`{url}` 加入 Sheet 並立即同步 |
+| POST | `/api/sheets/remove` | 管理者：`{id}` 停用 Sheet（票保留） |
+| POST | `/api/sync` | 登入者：立即同步（最短間隔 15 秒） |
+| GET | `/api/plan` | 行程 `{days, items:[{placeId, day, pos}]}` |
+| POST | `/api/plan/move` | 登入者：`{placeId, day (null=候選池), index?}` |
+| POST | `/api/plan/days` | 登入者：`{days}` 設定天數（1–14） |
 | GET | `/api/admin/users` | 管理者：成員列表 |
 | POST | `/api/admin/reset-password` | 管理者：`{username, newPassword}` |
