@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS votes (
   PRIMARY KEY (trip, user_id, place_id)
 );
 -- Muse 匯入的 Google Sheet：一份檔案(sheets) → 多張工作表＝投票頁(pages) → 每列一個地點(items)
--- 投票沿用 votes 表，place_id：內建收藏是 'p12'，Sheet 地點是 'i34'（items.id）
+-- 投票沿用 votes 表，place_id：Sheet 地點是 'i34'（items.id）。舊的內建收藏（'p12'）已移除
 CREATE TABLE IF NOT EXISTS sheets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   spreadsheet_id TEXT NOT NULL UNIQUE,
@@ -98,16 +98,28 @@ if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'role')) 
   db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'");
 }
 
-// 內建收藏（index.html 的 DATA）的地點 id
-const BUILTIN_PLACES = (() => {
-  const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
-  const m = html.match(/var DATA = (\{.*\});\s*$/m);
-  if (!m) return null;
-  try { return new Set(JSON.parse(m[1]).places.map(p => p.id)); } catch { return null; }
-})();
-// 目前看得到、可以投票/排行程的地點 id：內建收藏 + 啟用中 Sheet 裡還在的列
+// 貼文標題（可選欄位）：同一支影片提到多個地點時，影片卡用它當標題
+if (!db.prepare('PRAGMA table_info(items)').all().some(c => c.name === 'post_title')) {
+  db.exec("ALTER TABLE items ADD COLUMN post_title TEXT NOT NULL DEFAULT ''");
+}
+// 一次性：移除已停用的「Instagram 收藏」（內建地點 p1、p2…）的投票和行程。
+// 刪之前先把被刪的列存進 kv（removed_builtin_backup），需要時可以救回來。
+if (!db.prepare("SELECT 1 FROM kv WHERE k = 'builtin_removed'").get()) {
+  const votes = db.prepare("SELECT trip, user_id, place_id, created_at FROM votes WHERE place_id GLOB 'p[0-9]*'").all();
+  const plan = db.prepare("SELECT place_id, day, pos FROM plan_items WHERE place_id GLOB 'p[0-9]*'").all();
+  db.exec('BEGIN');
+  try {
+    db.prepare("INSERT OR REPLACE INTO kv (k, v) VALUES ('removed_builtin_backup', ?)").run(JSON.stringify({ at: new Date().toISOString(), votes, plan }));
+    db.exec("DELETE FROM votes WHERE place_id GLOB 'p[0-9]*'");
+    db.exec("DELETE FROM plan_items WHERE place_id GLOB 'p[0-9]*'");
+    db.exec("INSERT OR REPLACE INTO kv (k, v) VALUES ('builtin_removed', '1')");
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+  console.log('removed builtin collection votes:', votes.length, 'plan items:', plan.length);
+}
+// 目前看得到、可以投票/排行程的地點 id：啟用中 Sheet 裡還在的列
 function visiblePlaceIds() {
-  const set = new Set(BUILTIN_PLACES || []);
+  const set = new Set();
   for (const r of db.prepare(`SELECT i.id FROM items i JOIN pages p ON p.id = i.page_id JOIN sheets s ON s.id = p.sheet_id
     WHERE i.active = 1 AND p.status != 'missing' AND s.active = 1`).all()) set.add('i' + r.id);
   return set;
@@ -300,7 +312,7 @@ function parseTab(values) {
     if (!key || !name) { skipped++; continue; }
     if (items.has(key)) dup++;
     items.set(key, { key, name, address: clip(cell(row, '地址'), 200), summary: clip(cell(row, '重點摘要'), 1000), tags: cleanTags(cell(row, '標籤')),
-      postUrl: cleanUrl(cell(row, '貼文網址')), updated: clip(cell(row, '更新時間'), 40) });
+      postUrl: cleanUrl(cell(row, '貼文網址')), postTitle: ('貼文標題' in idx ? clip(cell(row, '貼文標題'), 100) : ''), updated: clip(cell(row, '更新時間'), 40) });
   }
   const warn = [skipped && skipped + ' 列缺 id 或店名，已略過', dup && dup + ' 列 id 重複，只留最後一列'].filter(Boolean).join('；');
   return { items: [...items.values()], warn };
@@ -336,10 +348,10 @@ async function syncSheet(sheet, sa) {
       }
       db.prepare("UPDATE pages SET status = 'ok', error = NULL, warn = ? WHERE id = ?").run(p.warn || null, page.id);
       db.prepare('UPDATE items SET active = 0 WHERE page_id = ?').run(page.id);
-      const up = db.prepare(`INSERT INTO items (page_id, item_key, name, address, summary, tags, post_url, sheet_updated, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      const up = db.prepare(`INSERT INTO items (page_id, item_key, name, address, summary, tags, post_url, post_title, sheet_updated, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
         ON CONFLICT(page_id, item_key) DO UPDATE SET name = excluded.name, address = excluded.address, summary = excluded.summary,
-        tags = excluded.tags, post_url = excluded.post_url, sheet_updated = excluded.sheet_updated, active = 1`);
-      for (const it of p.items) up.run(page.id, it.key, it.name, it.address, it.summary, it.tags, it.postUrl, it.updated);
+        tags = excluded.tags, post_url = excluded.post_url, post_title = excluded.post_title, sheet_updated = excluded.sheet_updated, active = 1`);
+      for (const it of p.items) up.run(page.id, it.key, it.name, it.address, it.summary, it.tags, it.postUrl, it.postTitle, it.updated);
     }
     // 這次沒出現的工作表（被刪掉、隱藏、改成 _ 開頭）：頁面隱藏，票保留，回來時還在
     const gone = db.prepare('SELECT id, gid FROM pages WHERE sheet_id = ?').all(sheet.id).filter(r => !seenGids.includes(r.gid));
@@ -378,11 +390,11 @@ function catalog() {
   const pages = db.prepare(`SELECT p.id, p.sheet_id AS sheetId, p.title, p.status, p.error, p.warn FROM pages p JOIN sheets s ON s.id = p.sheet_id
     WHERE s.active = 1 AND p.status != 'missing' ORDER BY s.id, p.position`).all();
   const itemsBy = new Map();
-  for (const r of db.prepare(`SELECT i.id, i.page_id AS pageId, i.name, i.address, i.summary, i.tags, i.post_url AS postUrl, i.sheet_updated AS updated
+  for (const r of db.prepare(`SELECT i.id, i.page_id AS pageId, i.name, i.address, i.summary, i.tags, i.post_url AS postUrl, i.post_title AS postTitle, i.sheet_updated AS updated
     FROM items i JOIN pages p ON p.id = i.page_id JOIN sheets s ON s.id = p.sheet_id WHERE i.active = 1 AND p.status != 'missing' AND s.active = 1 ORDER BY i.id`).all()) {
     if (!itemsBy.has(r.pageId)) itemsBy.set(r.pageId, []);
     itemsBy.get(r.pageId).push({ id: 'i' + r.id, name: r.name, address: r.address, summary: r.summary, tags: r.tags ? r.tags.split(',') : [],
-      postUrl: r.postUrl, mapUrl: mapUrl(r.name, r.address), updated: r.updated });
+      postUrl: r.postUrl, postTitle: r.postTitle, mapUrl: mapUrl(r.name, r.address), updated: r.updated });
   }
   const synced = sheets.map(s => s.lastSyncedAt).filter(Boolean);
   return {
