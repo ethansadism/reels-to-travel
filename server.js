@@ -291,6 +291,23 @@ function cleanUrl(v) {
   const t = String(v || '').trim();
   try { const u = new URL(t); return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href.slice(0, 500) : ''; } catch { return ''; }
 }
+// 「貼文網址」一格可以放多個連結（換行、空白或逗號分隔）：同一個地點出現在多支影片時用。以換行存。
+function cleanUrls(v) {
+  const out = [];
+  for (const t of String(v || '').split(/[\s,，;；]+/)) { const u = cleanUrl(t); if (u && !out.includes(u)) out.push(u); }
+  return out.slice(0, 6);
+}
+// 「貼文標題」一格可以放多個標題，用換行分隔，順序要和貼文網址一一對應
+function cleanTitles(v, n) {
+  const arr = String(v || '').split(/\r?\n/).map(t => clip(t, 100));
+  while (arr.length < n) arr.push('');
+  return arr.slice(0, n);
+}
+// 比對「可能是同一個地點」用：全形半形統一、去掉空白與標點、轉小寫
+function dupKey(name, address) {
+  const norm = t => String(t || '').normalize('NFKC').toLowerCase().replace(/[\s·・.,，。、\-—_()（）「」『』"'’]/g, '');
+  return norm(name) + '|' + norm(address).replace(/^(臺|台)灣/, '').replace(/^臺/, '台');
+}
 function cleanTags(v) {
   const seen = new Set();
   for (const t of String(v || '').split(/[,，、;；\n]/)) { const x = clip(t, 20); if (x) seen.add(x); }
@@ -311,11 +328,17 @@ function parseTab(values) {
     const key = clip(cell(row, 'id'), 100), name = clip(cell(row, '店名'), 100);
     if (!key || !name) { skipped++; continue; }
     if (items.has(key)) dup++;
+    const urls = cleanUrls(cell(row, '貼文網址'));
     items.set(key, { key, name, address: clip(cell(row, '地址'), 200), summary: clip(cell(row, '重點摘要'), 1000), tags: cleanTags(cell(row, '標籤')),
-      postUrl: cleanUrl(cell(row, '貼文網址')), postTitle: ('貼文標題' in idx ? clip(cell(row, '貼文標題'), 100) : ''), updated: clip(cell(row, '更新時間'), 40) });
+      postUrl: urls.join('\n'), postTitle: ('貼文標題' in idx ? cleanTitles(cell(row, '貼文標題'), urls.length).join('\n') : ''), updated: clip(cell(row, '更新時間'), 40) });
   }
-  const warn = [skipped && skipped + ' 列缺 id 或店名，已略過', dup && dup + ' 列 id 重複，只留最後一列'].filter(Boolean).join('；');
-  return { items: [...items.values()], warn };
+  // 店名＋地址幾乎一樣的列＝可能重複的地點（不自動合併，只提醒，合併要由 Muse 改表格）
+  const groups = new Map();
+  for (const it of items.values()) { const k = dupKey(it.name, it.address); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(it); }
+  const likely = [...groups.values()].filter(g => g.length > 1);
+  const dupText = likely.length ? '可能重複的地點 ' + likely.length + ' 組：' + likely.slice(0, 5).map(g => g.map(i => i.name + '(' + i.key + ')').join(' = ')).join('、') + (likely.length > 5 ? ' …' : '') : '';
+  const warn = [skipped && skipped + ' 列缺 id 或店名，已略過', dup && dup + ' 列 id 重複，只留最後一列', dupText].filter(Boolean).join('；');
+  return { items: [...items.values()], warn, dupGroups: likely.length };
 }
 
 async function syncSheet(sheet, sa) {
@@ -393,8 +416,11 @@ function catalog() {
   for (const r of db.prepare(`SELECT i.id, i.page_id AS pageId, i.name, i.address, i.summary, i.tags, i.post_url AS postUrl, i.post_title AS postTitle, i.sheet_updated AS updated
     FROM items i JOIN pages p ON p.id = i.page_id JOIN sheets s ON s.id = p.sheet_id WHERE i.active = 1 AND p.status != 'missing' AND s.active = 1 ORDER BY i.id`).all()) {
     if (!itemsBy.has(r.pageId)) itemsBy.set(r.pageId, []);
+    const postUrls = r.postUrl ? r.postUrl.split('\n') : [];
+    const titles = (r.postTitle || '').split('\n');
     itemsBy.get(r.pageId).push({ id: 'i' + r.id, name: r.name, address: r.address, summary: r.summary, tags: r.tags ? r.tags.split(',') : [],
-      postUrl: r.postUrl, postTitle: r.postTitle, mapUrl: mapUrl(r.name, r.address), updated: r.updated });
+      postUrl: postUrls[0] || '', postTitle: titles[0] || '', postUrls, postTitles: postUrls.map((_, i) => titles[i] || ''),
+      mapUrl: mapUrl(r.name, r.address), updated: r.updated });
   }
   const synced = sheets.map(s => s.lastSyncedAt).filter(Boolean);
   return {
