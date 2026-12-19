@@ -142,6 +142,11 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .src{margin:auto -14px -12px;border-top:1px solid var(--line)}
 .embedbox{background:var(--surface2);height:520px}
 .embedbox iframe{width:100%;height:100%;border:0;display:block;color-scheme:light}
+/* Reels：Instagram 把影片放在 4:5 的框裡，9:16 的影片左右會有黑邊。
+   外層固定成 9:16，iframe 等比例放大（不變形）並往上移，讓影片區剛好填滿外框；
+   上方帳號列和下方按讚列會被裁掉，所以卡片上另外放帳號與原貼文連結。 */
+.embedbox.crop{--zs:1.4222;--hdr:54px;height:auto;aspect-ratio:9/16;position:relative;overflow:hidden;background:#000}
+.embedbox.crop iframe{position:absolute;left:0;top:calc(var(--hdr) * var(--zs) * -1);width:100%;height:160%;transform-origin:50% 0;transform:scale(var(--zs))}
 .srcmore{padding:0 14px}
 .srcmore summary{cursor:pointer;font-size:.85rem;color:var(--teal);font-weight:500;display:flex;align-items:center;min-height:2.5rem}
 .srcmore .embedbox{margin:0 -14px}
@@ -484,8 +489,9 @@ var PIN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><
 var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 
 function embedHtml(p){
-return (p.embed_url? '<div class="embedbox" data-embed="' + esc(p.embed_url) + '"></div>': '') +
-'<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">開啟原貼文 ↗</a>';
+var isReel = /instagram\.com\/reel\//.test(p.url || '');
+return (p.embed_url? '<div class="embedbox' + (isReel? ' crop': '') + '" data-embed="' + esc(p.embed_url) + '"></div>': '') +
+'<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + (isReel && p.author? '@' + esc(p.author) + '・': '') + '開啟原貼文 ↗</a>';
 }
 
 // 地點卡裡共用的小零件：徽章、地址（點了開地圖）、投票按鈕
@@ -603,7 +609,7 @@ if(typeof d === 'string'){ try{ d = JSON.parse(d);}catch(err){ return;} }
 if(!d || d.type !== 'MEASURE' || !d.details || !d.details.height) return;
 var frames = document.querySelectorAll('.embedbox iframe');
 for(var i=0;i<frames.length;i++){
-if(frames[i].contentWindow === e.source){ frames[i].parentNode.style.height = Math.ceil(d.details.height) + 'px'; return;}
+if(frames[i].contentWindow === e.source){ if(frames[i].parentNode.classList.contains('crop')) return; frames[i].parentNode.style.height = Math.ceil(d.details.height) + 'px'; return;}
 }
 });
 var embedIO = ('IntersectionObserver' in window)? new IntersectionObserver(function(entries){
