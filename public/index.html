@@ -148,6 +148,22 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .origlink{font-size:.8rem;display:inline-block;padding:6px 14px 4px}
 .srcmore .origlink{padding-left:0}
 
+/* ---- 影片卡：一支影片提到多個地點（左影片、右地點清單） ---- */
+.card.group{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0;align-items:stretch}
+.gvideo{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column}
+.gvideo .origlink{background:var(--surface);padding:6px 14px 8px;border-top:1px solid var(--line);margin-top:auto}
+.gplaces{padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ghead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.gtag{background:var(--teal);color:var(--teal-ink);border-radius:999px;padding:1px 12px;font-size:.82rem;font-weight:700}
+.gby{font-size:.82rem;color:var(--ink2)}
+.gplace{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface);transition:border-color .15s,background-color .15s}
+.gplace.selected{border-color:var(--teal);background:color-mix(in srgb,var(--teal-soft) 55%,var(--surface))}
+.gplace h3{font-size:1.02rem}
+@media (max-width:520px){
+.card.group{grid-column:auto;grid-template-columns:minmax(0,1fr)}
+.gvideo{border-right:0;border-bottom:1px solid var(--line)}
+}
+
 /* ---- source-post drawer ---- */
 .drawer{
 position:fixed;top:var(--nav-h);right:0;bottom:0;z-index:45;width:min(400px,92vw);background:var(--surface);color:var(--ink);
@@ -467,6 +483,28 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
 var PIN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
 var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 
+function embedHtml(p){
+return (p.embed_url? '<div class="embedbox" data-embed="' + esc(p.embed_url) + '"></div>': '') +
+'<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">開啟原貼文 ↗</a>';
+}
+
+// 地點卡裡共用的小零件：徽章、地址（點了開地圖）、投票按鈕
+function placeBadges(pl, isB){
+var b = '';
+if(pl.needs_check) b += '<span class="badge warn">⚠ 需確認</span>';
+if(pl.map_unverified && isB) b += '<span class="badge warn">地圖未驗證</span>';
+(pl.tags || []).forEach(function(t){ b += '<span class="badge tag">' + esc(t) + '</span>';});
+return b + '<span class="votecount" data-votes-for="' + pl.id + '"></span>';
+}
+function placeMapLink(pl){
+var addr = pl.address? esc(pl.address): '<span class="pending">地址待確認</span>';
+var mapTitle = pl.map_unverified? '在 Google 地圖開啟（地址未確認，請核對）': '在 Google 地圖開啟（地址已確認）';
+return '<a class="maplink ' + (pl.map_unverified? 'unv': 'ok') + '" href="' + esc(pl.map_url) + '" target="_blank" rel="noopener" title="' + mapTitle + '" aria-label="' + mapTitle + '：' + esc(pl.name) + '">' + PIN_SVG + '<span class="atxt">' + addr + '</span></a>';
+}
+function pickBtn(pl, on){
+return '<button class="pick" data-pick="' + pl.id + '" aria-pressed="' + on + '" aria-label="投票給 ' + esc(pl.name) + '">' + CHECK_SVG + '<span>想去</span></button>';
+}
+
 function renderPlaces(){
 var q = document.getElementById('search').value.trim().toLowerCase();
 var pg = curPage(), isB = !!pg.builtin;
@@ -480,45 +518,65 @@ perr.classList.toggle('hidden', !pg.error);
 perr.textContent = pg.error? '⚠ 這個投票頁沒有更新：' + pg.error + '。目前顯示的是上一次成功匯入的內容，請 Muse 修好表頭後再同步。': '';
 pwarn.classList.toggle('hidden', !pg.warn);
 pwarn.textContent = pg.warn? '提示：' + pg.warn + '。': '';
+
+// 每個地點的來源貼文；同一個貼文網址出現在 2 個以上地點 = 一支影片提到多個地點
+var postsOf = {}, byUrl = {};
 pg.places.forEach(function(pl){
-var srcPosts = isB? pl.source_post_ids.map(function(id){ return POSTS[id];}).filter(Boolean): (pl.extPosts || []);
-var isMulti = isB && srcPosts.some(function(p){ return p.place_ids.length > 1;});
+var ps = isB? pl.source_post_ids.map(function(id){ return POSTS[id];}).filter(Boolean): (pl.extPosts || []);
+postsOf[pl.id] = ps;
+ps.forEach(function(p){ (byUrl[p.url] = byUrl[p.url] || []).push(pl);});
+});
+var groupsDone = {};
+pg.places.forEach(function(pl){
+var ps = postsOf[pl.id];
+var multiPost = null, singles = [];
+ps.forEach(function(p){ if(byUrl[p.url].length > 1){ if(!multiPost) multiPost = p;} else singles.push(p);});
 if(filter==='ok' && pl.needs_check) return;
 if(filter==='check' &&!pl.needs_check) return;
-if(filter==='multi' &&!isMulti) return;
+if(filter==='multi' &&!multiPost) return;
 if(q){
-var hay = (pl.name + ' ' + (pl.address||'') + ' ' + (pl.note_zh||'') + ' ' + (pl.tags||[]).join(' ') + ' ' + srcPosts.map(function(p){return (p.outline_zh||'')+' '+(p.author||'');}).join(' ')).toLowerCase();
+var hay = (pl.name + ' ' + (pl.address||'') + ' ' + (pl.note_zh||'') + ' ' + (pl.tags||[]).join(' ') + ' ' + ps.map(function(p){return (p.outline_zh||'')+' '+(p.author||'');}).join(' ')).toLowerCase();
 if(hay.indexOf(q) === -1) return;
 }
 shown++;
-var badges = '';
-if(pl.needs_check) badges += '<span class="badge warn">⚠ 需確認</span>';
-if(pl.map_unverified && isB) badges += '<span class="badge warn">地圖未驗證</span>';
-(pl.tags || []).forEach(function(t){ badges += '<span class="badge tag">' + esc(t) + '</span>';});
-var addr = pl.address? esc(pl.address): '<span class="pending">地址待確認</span>';
-var mapTitle = pl.map_unverified? '在 Google 地圖開啟（地址未確認，請核對）': '在 Google 地圖開啟（地址已確認）';
+// 1) 一般卡片：只有這個地點自己的貼文（或沒有貼文）。filter=multi 時只看影片卡。
+if((singles.length || !multiPost) && filter !== 'multi'){
 var srcHtml = '';
-function embedHtml(p){
-return (p.embed_url? '<div class="embedbox" data-embed="' + esc(p.embed_url) + '"></div>': '') +
-'<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">開啟原貼文 ↗</a>';
-}
-if(srcPosts.length){
+if(singles.length){
 // 第一篇直接顯示預覽；同一地點如果有很多篇（例如「地點待確認」），其餘收進摺疊
-srcHtml = '<div class="src">' + embedHtml(srcPosts[0]);
-if(srcPosts.length > 1){
-srcHtml += '<details class="srcmore"><summary>其他 ' + (srcPosts.length - 1) + ' 篇來源貼文</summary>' +
-srcPosts.slice(1).map(embedHtml).join('') + '</details>';
+srcHtml = '<div class="src">' + embedHtml(singles[0]);
+if(singles.length > 1){
+srcHtml += '<details class="srcmore"><summary>其他 ' + (singles.length - 1) + ' 篇來源貼文</summary>' +
+singles.slice(1).map(embedHtml).join('') + '</details>';
 }
 srcHtml += '</div>';
 }
 var on = !!selected[pl.id];
-html += '<article class="card' + (on? ' selected': '') + '" data-card="' + pl.id + '">' +
-'<div class="chead"><h3>' + esc(pl.name) + '</h3>' +
-'<button class="pick" data-pick="' + pl.id + '" aria-pressed="' + on + '" aria-label="投票給 ' + esc(pl.name) + '">' + CHECK_SVG + '<span>想去</span></button></div>' +
+html += '<article class="card' + (on? ' selected': '') + '" data-sel data-card="' + pl.id + '">' +
+'<div class="chead"><h3>' + esc(pl.name) + '</h3>' + pickBtn(pl, on) + '</div>' +
 (pl.note_zh? '<p class="note">' + esc(pl.note_zh) + '</p>': '') +
-'<a class="maplink ' + (pl.map_unverified? 'unv': 'ok') + '" href="' + esc(pl.map_url) + '" target="_blank" rel="noopener" title="' + mapTitle + '" aria-label="' + mapTitle + '：' + esc(pl.name) + '">' + PIN_SVG + '<span class="atxt">' + addr + '</span></a>' +
-'<div class="meta">' + badges + '<span class="votecount" data-votes-for="' + pl.id + '"></span></div>' +
+placeMapLink(pl) +
+'<div class="meta">' + placeBadges(pl, isB) + '</div>' +
 srcHtml + '</article>';
+}
+// 2) 影片卡：左邊一支影片，右邊列出它提到的所有地點，邊看邊投
+if(multiPost && !groupsDone[multiPost.url]){
+groupsDone[multiPost.url] = true;
+var rows = byUrl[multiPost.url];
+html += '<article class="card group" data-group="' + esc(multiPost.url) + '">' +
+'<div class="gvideo">' + embedHtml(multiPost) + '</div>' +
+'<div class="gplaces"><div class="ghead"><span class="gtag">一支影片・' + rows.length + ' 個地點</span>' +
+(multiPost.author? '<span class="gby">@' + esc(multiPost.author) + '</span>': '') +
+(multiPost.extraction_incomplete? '<span class="badge warn" title="貼文太長，只擷取到部分地點">可能還有漏掉的地點</span>': '') + '</div>' +
+rows.map(function(r){
+var rOn = !!selected[r.id];
+return '<div class="gplace' + (rOn? ' selected': '') + '" data-sel>' +
+'<div class="chead"><h3>' + esc(r.name) + '</h3>' + pickBtn(r, rOn) + '</div>' +
+(r.note_zh? '<p class="note">' + esc(r.note_zh) + '</p>': '') +
+placeMapLink(r) +
+'<div class="meta">' + placeBadges(r, isB) + '</div></div>';
+}).join('') + '</div></article>';
+}
 });
 document.getElementById('grid').innerHTML = html;
 document.getElementById('noResult').classList.toggle('hidden', shown > 0);
@@ -559,13 +617,18 @@ for(var i=0;i<picks.length;i++){
 picks[i].addEventListener('click', function(){
 var id = this.getAttribute('data-pick');
 if(selected[id]) delete selected[id]; else selected[id] = true;
-this.setAttribute('aria-pressed', selected[id]? 'true': 'false');
-this.closest('.card').classList.toggle('selected', !!selected[id]);
+// 同一個地點可能同時出現在一般卡和影片卡，一起更新
+var same = document.querySelectorAll('[data-pick]');
+for(var s2=0;s2<same.length;s2++){
+if(same[s2].getAttribute('data-pick') !== id) continue;
+same[s2].setAttribute('aria-pressed', selected[id]? 'true': 'false');
+same[s2].closest('[data-sel]').classList.toggle('selected', !!selected[id]);
+}
 updateCount();
 });
 }
 // 捲到附近才載入 Instagram 內嵌；摺疊裡的等展開再載入
-var boxes = document.querySelectorAll('.src > .embedbox[data-embed]');
+var boxes = document.querySelectorAll('.src > .embedbox[data-embed], .gvideo > .embedbox[data-embed]');
 for(var j=0;j<boxes.length;j++){
 if(embedIO) embedIO.observe(boxes[j]); else loadEmbed(boxes[j]);
 }
