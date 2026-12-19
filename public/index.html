@@ -153,17 +153,19 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .origlink{font-size:.8rem;display:inline-block;padding:6px 14px 4px}
 .srcmore .origlink{padding-left:0}
 
-/* ---- 影片卡：一支影片提到多個地點（左影片、右地點清單） ---- */
-.card.group{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0;align-items:stretch}
-.gvideo{border-right:1px solid var(--line);background:var(--surface);display:flex;flex-direction:column}
-.gvideo .origlink{background:var(--surface);padding:6px 14px 8px;border-top:1px solid var(--line);margin-top:auto}
-.gplaces{padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
-.ghead{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
-.gtag{background:var(--teal);color:var(--teal-ink);border-radius:999px;padding:1px 12px;font-size:.82rem;font-weight:700}
-.gby{font-size:.82rem;color:var(--ink2)}
-.gplace{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--surface);transition:border-color .15s,background-color .15s}
-.gplace.selected{border-color:var(--teal);background:color-mix(in srgb,var(--teal-soft) 55%,var(--surface))}
-.gplace h3{font-size:1.02rem}
+/* ---- 影片卡：一支影片提到多個地點 ----
+   跟一般卡同樣的結構：上面一條標題列、下面影片貼齊卡片邊緣（寬度等於一格），
+   右邊是地點清單，每個地點的字體、按鈕和一般卡一樣，用分隔線切開，高度平均分配，不留空白。 */
+.card.group{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0}
+.gvideo{display:flex;flex-direction:column;gap:8px;padding:14px 14px 12px;border-right:1px solid var(--line);min-width:0}
+.gvideo .src{margin:0 -14px -12px}
+.ghead{flex:1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;align-content:center;min-height:2.25rem}
+.gtag{background:var(--teal);color:var(--teal-ink);border-radius:999px;padding:1px 12px;font-size:.85rem;font-weight:700}
+.gplaces{display:flex;flex-direction:column;min-width:0}
+.gplace{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:14px;border-bottom:1px solid var(--line);transition:background-color .15s}
+.gplace:last-child{border-bottom:0}
+.gplace.selected{background:color-mix(in srgb,var(--teal-soft) 55%,var(--surface))}
+.gplace .note{-webkit-line-clamp:2}
 @media (max-width:520px){
 .card.group{grid-column:auto;grid-template-columns:minmax(0,1fr)}
 .gvideo{border-right:0;border-bottom:1px solid var(--line)}
@@ -570,10 +572,10 @@ if(multiPost && !groupsDone[multiPost.url]){
 groupsDone[multiPost.url] = true;
 var rows = byUrl[multiPost.url];
 html += '<article class="card group" data-group="' + esc(multiPost.url) + '">' +
-'<div class="gvideo">' + embedHtml(multiPost) + '</div>' +
-'<div class="gplaces"><div class="ghead"><span class="gtag">一支影片・' + rows.length + ' 個地點</span>' +
-(multiPost.author? '<span class="gby">@' + esc(multiPost.author) + '</span>': '') +
-(multiPost.extraction_incomplete? '<span class="badge warn" title="貼文太長，只擷取到部分地點">可能還有漏掉的地點</span>': '') + '</div>' +
+'<div class="gvideo"><div class="ghead"><span class="gtag">一支影片・' + rows.length + ' 個地點</span>' +
+(multiPost.extraction_incomplete? '<span class="badge warn" title="貼文太長，只擷取到部分地點">可能漏掉地點</span>': '') + '</div>' +
+'<div class="src">' + embedHtml(multiPost) + '</div></div>' +
+'<div class="gplaces">' +
 rows.map(function(r){
 var rOn = !!selected[r.id];
 return '<div class="gplace' + (rOn? ' selected': '') + '" data-sel>' +
