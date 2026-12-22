@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { createHash } = require('node:crypto');
 
 const PORT = 3900 + (process.pid % 500);
 const BASE = 'http://127.0.0.1:' + PORT;
@@ -75,7 +76,7 @@ test('AI 金鑰與行程版本', async t => {
     assert.equal((await put({ rev: ctx.rev, days: [['i99']] })).status, 400);
     const dry = await put({ rev: ctx.rev, days: [['i2'], ['i3']], dryRun: true });
     assert.equal(dry.diff.added.length, 2);
-    assert.equal((await call('GET', '/api/plan')).rev, ctx.rev);
+    assert.equal((await call('GET', '/api/plan', { cookie: boss })).rev, ctx.rev);
     assert.equal((await put({ rev: ctx.rev, days: [['i2'], ['i3']] })).status, 200);
     const { versions } = await call('GET', '/api/plan/versions', { cookie: boss });
     assert.equal(versions[0].via, 'bot');
@@ -116,5 +117,60 @@ test('AI 金鑰與行程版本', async t => {
     assert.equal((await call('GET', '/api/plan/context', { token: tk, ...from('203.0.113.9') })).status, 429);
     assert.equal((await call('GET', '/api/plan/context', { token: tk, ...from('203.0.113.10') })).status, 200);
     assert.equal((await call('GET', '/api/me', { cookie: boss })).status, 200);
+  });
+});
+
+test('沒登入看不到票數和行程，網頁有安全標頭', async t => {
+  const reg = async name => (await call('POST', '/api/register', { body: { username: name, password: 'pass1234' } })).cookie;
+  const member = await reg('member');
+
+  await t.test('票數、行程、目錄都要登入', async () => {
+    for (const u of ['/api/votes', '/api/plan', '/api/plan/context', '/api/plan/versions', '/api/catalog'])
+      assert.equal((await call('GET', u)).status, 401, u);
+    const votes = await call('GET', '/api/votes', { cookie: member });
+    assert.equal(votes.status, 200);
+    assert.ok(votes.counts && Array.isArray(votes.voters));
+    assert.equal((await call('GET', '/api/plan', { cookie: member })).status, 200);
+    assert.equal((await call('GET', '/api/health')).status, 200);
+    // 沒登入的 /api/me 只說「沒登入」，不帶任何票
+    const me = await call('GET', '/api/me');
+    assert.equal(me.user, null);
+    assert.deepEqual(me.myVotes, []);
+  });
+
+  await t.test('AI 金鑰仍能讀行程', async () => {
+    const boss = (await call('POST', '/api/login', { body: { username: 'boss', password: 'pass1234' } })).cookie;
+    await call('POST', '/api/admin/api-access', { cookie: boss, body: { enabled: true } });
+    const tk = (await call('POST', '/api/tokens', { cookie: boss, body: { name: 'bot2', password: 'pass1234' } })).token;
+    assert.equal((await call('GET', '/api/plan', { token: tk })).status, 200);
+    assert.equal((await call('GET', '/api/plan/context', { token: tk })).status, 200);
+    assert.equal((await call('GET', '/api/votes', { token: tk })).status, 403, '金鑰不能讀票數');
+  });
+
+  await t.test('安全標頭', async () => {
+    const page = await fetch(BASE + '/');
+    const html = await page.text();
+    const h = n => page.headers.get(n);
+    assert.equal(h('x-content-type-options'), 'nosniff');
+    assert.equal(h('x-frame-options'), 'DENY');
+    assert.equal(h('referrer-policy'), 'strict-origin-when-cross-origin');
+    assert.match(h('permissions-policy'), /camera=\(\)/);
+    assert.equal(h('strict-transport-security'), null, 'http 不送 HSTS');
+    const csp = h('content-security-policy');
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /frame-src https:\/\/www\.instagram\.com/);
+    assert.match(csp, /font-src https:\/\/fonts\.gstatic\.com/);
+    assert.match(csp, /style-src [^;]*https:\/\/fonts\.googleapis\.com/);
+    assert.doesNotMatch(csp.match(/script-src [^;]*/)[0], /unsafe-inline|unsafe-eval/);
+    // 頁面上每一段行內 script 都有對應的雜湊
+    const inline = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+    assert.ok(inline.length >= 1);
+    for (const code of inline) assert.ok(csp.includes("'sha256-" + createHash('sha256').update(code).digest('base64') + "'"));
+    assert.doesNotMatch(html, /\son[a-z]+\s*=\s*["']/i, '頁面不能有行內事件屬性，CSP 會擋掉');
+    // API 也有基本標頭，走 HTTPS 才送 HSTS
+    const api = await fetch(BASE + '/api/health', { headers: { 'x-forwarded-proto': 'https' } });
+    assert.equal(api.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(api.headers.get('strict-transport-security'), /^max-age=\d+$/);
+    assert.doesNotMatch(api.headers.get('strict-transport-security'), /includeSubDomains/);
   });
 });

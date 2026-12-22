@@ -85,7 +85,7 @@ INVITE_CODE=abc ADMIN_USERS=ethan node server.js   # 需要 Node 22.13 以上
 | POST | `/api/register` | `{username, password, displayName?, invite}` |
 | POST | `/api/login` | `{username, password}` |
 | POST | `/api/logout` | |
-| GET | `/api/votes` | 開票結果 `{counts, voters}` |
+| GET | `/api/votes` | 登入者：開票結果 `{counts, voters}`（沒登入回 401） |
 | PUT | `/api/votes` | `{placeIds: [...]}`，整份覆蓋自己的投票 |
 | POST | `/api/password` | `{oldPassword, newPassword}` |
 | GET | `/api/sheets/config` | 登入者：服務帳號 email（放進給 Muse 的提示詞） |
@@ -93,7 +93,7 @@ INVITE_CODE=abc ADMIN_USERS=ethan node server.js   # 需要 Node 22.13 以上
 | POST | `/api/sheets` | 管理者：`{url}` 加入 Sheet 並立即同步 |
 | POST | `/api/sheets/remove` | 管理者：`{id}` 停用 Sheet（票保留） |
 | POST | `/api/sync` | 登入者：立即同步（最短間隔 15 秒） |
-| GET | `/api/plan` | 行程 `{days, items:[{placeId, day, pos}]}` |
+| GET | `/api/plan` | 登入者或 AI 金鑰：行程 `{days, items:[{placeId, day, pos}]}` |
 | POST | `/api/plan/move` | 登入者：`{placeId, day (null=候選池), index?}` |
 | POST | `/api/plan/days` | 登入者：`{days}` 設定天數（1–14） |
 | GET | `/api/admin/users` | 管理者：成員列表 |

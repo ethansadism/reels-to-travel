@@ -644,6 +644,38 @@ function clientIp(req) {
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+// 安全標頭。CSP 只擋「不是自己寫的」東西：行內 script 靠雜湊放行（內容一改雜湊就跟著變），
+// 其餘外部資源只開頁面實際用到的：Google Fonts、Instagram 內嵌。行內 style 屬性很多，所以 style 保留 'unsafe-inline'。
+function securityHeaders(req) {
+  const h = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+  };
+  // HSTS 只在確定走 HTTPS 時送（區網 http 本來就會被瀏覽器忽略）。不加 includeSubDomains：同網域底下還有別人的網站
+  if (String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https') h['Strict-Transport-Security'] = 'max-age=15552000';
+  return h;
+}
+function contentSecurityPolicy(html) {
+  const hashes = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+  return [
+    "default-src 'none'",
+    `script-src ${["'self'", ...hashes].join(' ')}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data: https:",
+    "frame-src https://www.instagram.com",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
 function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
@@ -651,7 +683,9 @@ function serveStatic(req, res) {
   if (!file.startsWith(PUBLIC_DIR + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+    if (path.extname(file) === '.html') headers['Content-Security-Policy'] = contentSecurityPolicy(buf.toString('utf8'));
+    res.writeHead(200, headers);
     res.end(buf);
   });
 }
@@ -712,7 +746,8 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
   }
 
-  if (route === 'GET /api/votes') {
+  if (route === 'GET /api/votes') {          // 票數和誰投了什麼只給登入的成員看
+    if (!currentUser(req)) return send(res, 401, { ok: false, error: '請先登入' });
     return send(res, 200, { ok: true, ...tally() });
   }
 
@@ -883,8 +918,8 @@ async function api(req, res, url) {
 
 // 行程路由：網頁（cookie）和 AI 金鑰共用。u 可能是 null（未登入）
 async function planApi(req, res, route, u) {
-  if (route === 'GET /api/plan') return send(res, 200, { ok: true, ...planState() });
   if (!u) return send(res, 401, { ok: false, error: '請先登入' });
+  if (route === 'GET /api/plan') return send(res, 200, { ok: true, ...planState() });
   if (!can(u, 'plan:edit')) return send(res, 403, { ok: false, error: '沒有編輯行程的權限' });
   if (route === 'GET /api/plan/context') return send(res, 200, { ok: true, ...planContext() });
   if (route === 'GET /api/plan/versions') return send(res, 200, { ok: true, rev: planRev(), versions: listVersions() });
@@ -936,6 +971,7 @@ async function planApi(req, res, route, u) {
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  for (const [k, v] of Object.entries(securityHeaders(req))) res.setHeader(k, v);
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
