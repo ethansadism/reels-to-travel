@@ -93,8 +93,13 @@ INVITE_CODE=abc ADMIN_USERS=ethan node server.js   # 需要 Node 22.13 以上
 | POST | `/api/sheets` | 管理者：`{url}` 加入 Sheet 並立即同步 |
 | POST | `/api/sheets/remove` | 管理者：`{id}` 停用 Sheet（票保留） |
 | POST | `/api/sync` | 登入者：立即同步（最短間隔 15 秒） |
-| GET | `/api/plan` | 登入者或 AI 金鑰：行程 `{days, items:[{placeId, day, pos}]}` |
+| GET | `/api/plan` | 登入者或 AI 金鑰：行程 `{days, rev, startDate, defaultMode, items:[{placeId, day, pos, start, stay, memo}], legs, stops}` |
 | POST | `/api/plan/move` | 登入者：`{placeId, day (null=候選池), index?}` |
+| POST | `/api/plan/note` | 登入者：`{placeId, start?, stay?, memo?}`（沒寫的不動，null 清掉） |
+| POST | `/api/plan/leg` | 登入者：`{from, to, mode, minutes, km, note}` 或 `{from, to, remove: true}`，兩站要相鄰 |
+| POST | `/api/plan/estimate` | 登入者：`{from, to, mode?}` 估算兩站交通（呼叫 OSM 地址查詢與 OSRM 路線，標「估算」）；AI 金鑰不能用 |
+| POST | `/api/plan/stop` | 登入者：新增（`{name, address?, kind, day}`）或修改（帶 `id`）自訂地點 |
+| POST | `/api/plan/settings` | 登入者：`{startDate?, defaultMode?}` |
 | POST | `/api/plan/days` | 登入者：`{days}` 設定天數（1–14） |
 | GET | `/api/admin/users` | 管理者：成員列表 |
 | POST | `/api/admin/reset-password` | 管理者：`{username, newPassword}` |
