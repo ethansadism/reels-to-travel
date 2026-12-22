@@ -815,6 +815,11 @@ els[i].textContent = serverLoaded? ('目前 ' + (serverCounts[id] || 0) + ' 票'
 function renderLive(){
 var box = document.getElementById('tally');
 var cnt = document.getElementById('tallyCnt');
+if(!me){
+cnt.textContent = '';
+box.innerHTML = '<p class="empty">登入後才看得到票數和投票結果。</p>';
+return;
+}
 if(!serverLoaded){
 box.innerHTML = '<p class="empty">正在載入最新票數…</p>';
 return;
@@ -852,9 +857,11 @@ box.innerHTML = html;
 }
 
 function loadTotals(manual){
+if(!me){ if(manual) toast('tallyToast','登入後才看得到票數'); return;}   // 票數只給登入的成員，沒登入就不用問伺服器
 api('GET','/api/votes')
 .then(function(data){
 if(data && data.ok){ applyTotals(data); if(manual) toast('tallyToast','已更新為最新票數');}
+else if(data && data.error === '請先登入'){ if(me) setMe(null); }
 else if(manual){ toast('tallyToast','載入票數失敗，請稍後再試');}
 })
 .catch(function(){
@@ -917,8 +924,12 @@ selected = {};
 votes.forEach(function(id){ if(/^i\d+$/.test(id)) selected[id] = true;});   // Sheet 地點的目錄可能還沒載入，先全部保留
 updateCount(); renderPlaces();
 }
-if(me){ loadCatalog(); loadPlan(); }
-else { catalog = null; rebuildPages(null); renderAll(); }
+if(me){ loadCatalog(); loadPlan(); loadTotals(false); }
+else {
+catalog = null; rebuildPages(null);
+serverCounts = {}; serverVoters = []; serverLoaded = false; planData = {days:planData.days, items:[]};   // 登出後不留著票數和行程
+renderAll(); updateCardCounts();
+}
 }
 var dlg = document.getElementById('authDlg');
 function setAuthMode(mode){
@@ -1094,6 +1105,7 @@ document.getElementById('refreshBtn').addEventListener('click', function(){ load
 document.getElementById('diceBtn').addEventListener('click', function(){
 var inPage = {}; curPage().places.forEach(function(pl){ inPage[pl.id] = true;});
 var ids = Object.keys(serverCounts).filter(function(id){ return inPage[id] && serverCounts[id] > 0;});
+if(!me){ toast('tallyToast','登入後才能抽選'); return;}
 if(!ids.length){ toast('tallyToast','這一頁還沒有票數可以抽選'); return;}
 var max = Math.max.apply(null, ids.map(function(id){ return serverCounts[id];}));
 var top = ids.filter(function(id){ return serverCounts[id]===max;});
@@ -1306,6 +1318,7 @@ try{ planPageSel = JSON.parse(localStorage.getItem('planPages') || 'null'); }cat
 var dragId = null, planBusy = false;
 function planPageOn(id){ return !planPageSel || planPageSel.indexOf(id) !== -1;}
 function loadPlan(){
+if(!me) return Promise.resolve();
 return api('GET','/api/plan').then(function(d){
 if(!d.ok) return;
 var changed = d.rev !== planData.rev;
@@ -1365,7 +1378,7 @@ planData.items.forEach(function(it){ placed[it.placeId] = true;});
 var pool = Object.keys(serverCounts).filter(function(id){ return PLACES[id] && serverCounts[id] > 0 && !placed[id] && planPageOn(PLACE_PAGE[id]);});
 pool.sort(function(a,b){ return serverCounts[b] - serverCounts[a] || parseInt(a.slice(1)) - parseInt(b.slice(1));});
 var html = '<div class="col pool" data-drop="pool"><h3>候選池 <small>' + pool.length + ' 個地點・依票數</small></h3>';
-if(!serverLoaded) html += '<div class="dropzone">正在載入票數…</div>';
+if(!serverLoaded) html += '<div class="dropzone">' + (me? '正在載入票數…': '登入後才看得到票數') + '</div>';
 else if(!pool.length) html += '<div class="dropzone">' + (Object.keys(placed).length? '候選都排進行程了': '所選的投票頁還沒有人投票') + '</div>';
 pool.forEach(function(id){ html += planCardHtml(id, 0, 0, 0);});
 html += '</div>';
@@ -1482,7 +1495,7 @@ planData = d; renderPlan(); verDlg.close(); toast('planToast','已還原');
 document.getElementById('verClose').addEventListener('click', function(){ verDlg.close();});
 
 // 看行程頁時，每 15 秒更新一次別人的編輯和票數；Sheet 目錄每 5 分鐘更新一次
-setInterval(function(){ if(curView === 'plan' && !dragId){ loadPlan(); loadTotals(false);} }, 15000);
+setInterval(function(){ if(me && curView === 'plan' && !dragId){ loadPlan(); loadTotals(false);} }, 15000);
 setInterval(function(){ if(me && !document.hidden) loadCatalog(); }, 300000);
 
 
@@ -1524,9 +1537,7 @@ if('ResizeObserver' in window) new ResizeObserver(syncNavH).observe(navEl); else
 
 renderAll();
 setView(location.hash.slice(1), false);
-loadMe();
-loadTotals(false);
-loadPlan();
+loadMe();   // 登入狀態確定後，setMe 才會去載票數和行程
 </script>
 </body>
 </html>
