@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
 :root{
-color-scheme:light; /* 固定淺色，不跟瀏覽器的深色模式 */
+color-scheme:only light; /* 固定淺色，不跟瀏覽器的深色模式 */
 --nav-h:56px;
 --bg:#f5efe3; --surface:#fffdf8; --surface2:#f1eadd; --ink:#22332c; --ink2:#5d6f63;
 --line:#ddd2bd; --accent:#b4552d; --accent-ink:#fffaf2; --teal:#1e4d43; --teal-ink:#fff; --teal-soft:#e3ece2;
@@ -54,7 +54,7 @@ h1,h2,h3{text-wrap:balance}
 .acct{grid-area:acct;display:flex;gap:2px;align-items:center;min-width:0}
 .who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:10em}
 .linkbtn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:0 6px;min-height:2.5rem}
-.vstatus{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;margin:0;padding:6px 16px;border-radius:999px;background:var(--hero);box-shadow:var(--shadow);font-size:.88rem;font-weight:700;line-height:1.4;color:#ffd9c8}
+.vstatus{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;margin:0;padding:6px 16px;border-radius:999px;background:var(--hero);box-shadow:var(--shadow);font-size:.88rem;font-weight:700;line-height:1.4;color:#ffd9c8;pointer-events:none}
 .vstatus:empty{display:none}
 .vstatus.err{color:#ffa58f}
 
@@ -99,7 +99,7 @@ border-radius:999px;padding:4px 16px;font-size:.88rem;cursor:pointer;min-height:
 @media (max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:780px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.grid{grid-template-columns:minmax(0,1fr);gap:28px}}
-.card{position:relative;display:flex;flex-direction:column;gap:10px;padding:8px;border-radius:var(--r-lg);transition:background-color .15s}
+.card{position:relative;display:flex;flex-direction:column;gap:10px;padding:8px;border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--shadow);transition:background-color .15s}
 .card.selected{background:var(--teal-soft)}
 .info{display:flex;flex-direction:column;gap:6px;padding:0 6px 4px}
 .chead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
@@ -144,9 +144,9 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .origlink{font-size:.8rem;display:inline-block;align-self:flex-start}
 
 /* ---- 影片卡：一支影片提到多個地點 ----
-   整組放在一塊淡色底板上；左邊跟一般卡一樣是影片在上、標題在下，
+   底板跟一般卡一樣；左邊也是影片在上、標題在下，
    右邊地點清單不畫線，靠間距分開。地點多就往旁邊加欄（卡片變成 2、3、4 格寬）。 */
-.card.group{--cols:1;grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;background:var(--surface);box-shadow:var(--shadow);align-content:start}
+.card.group{--cols:1;grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-content:start}
 .card.group.g2{--cols:2;grid-column:span 3;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 .card.group.g3{--cols:3;grid-column:span 4;grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
 .gvideo{min-width:0}
@@ -156,8 +156,8 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .gtitle{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .gsub{font-size:.82rem;color:var(--ink2)}
 .gstick .origlink{padding:0 6px}
-.gplaces{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;min-width:0}
-.gplace{flex:1 1 calc(100% / var(--cols) - 8px);min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;transition:background-color .15s}
+.gplaces{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));align-content:start;gap:8px;min-width:0}
+.gplace{min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;transition:background-color .15s}
 .gplace.selected{background:var(--teal-soft)}
 .gplace .note{-webkit-line-clamp:2}
 @media (max-width:1100px){
@@ -292,9 +292,9 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 @media (max-width:720px){
 /* 第一列（站名、帳號）跟著捲走，只有分頁＋儲存那一列黏在上面 */
 .nav{top:-40px}
-.nav-in{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"brand acct" "tabs save";grid-template-rows:40px auto;gap:0 10px;padding-top:0;padding-bottom:4px}
+.nav-in{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand acct" "tabs save";grid-template-rows:40px auto;gap:0 10px;padding-top:0;padding-bottom:4px}
 .acct .linkbtn{min-height:2.25rem}
-.brand{font-size:1.1rem}
+.brand{font-size:1.1rem;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .acct{justify-self:end}
 .navtab{padding:4px 10px;white-space:nowrap}
 .savebox{gap:8px;justify-self:end}
@@ -304,6 +304,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 .savebox .btn,.nav .btn.ghost{padding:8px 9px;font-size:.88rem;white-space:nowrap}
 .btnn{margin-left:4px;padding:0 6px}
 .who{max-width:7em}
+@media (max-width:440px){ .who{display:none} } /* 窄手機：帳號列只留站名和功能連結，才不會疊在一起 */
 .acct .linkbtn{white-space:nowrap;padding:0 4px;font-size:.9rem}
 .shown{display:none}
 .toolbar{position:static}
@@ -659,8 +660,8 @@ multiPosts.forEach(function(mp){
 if(groupsDone[mp.url]) return;
 groupsDone[mp.url] = true;
 var rows = byUrl[mp.url];
-// 地點清單每欄放 4 個（高度約等於一支影片），放不下就往旁邊加欄、卡片變寬
-var listCols = Math.min(3, Math.ceil(rows.length / 4));
+// 地點清單每欄放 6 個（高度約等於一支影片），放不下就往旁邊加欄、卡片變寬
+var listCols = Math.min(3, Math.ceil(rows.length / 6));
 html += '<article class="card group g' + listCols + '" data-group="' + esc(mp.url) + '">' +
 '<div class="gvideo"><div class="gstick"><div class="src">' + embedBox(mp) + '</div>' +
 '<div class="ghead">' + groupTitle(rows, mp.url) + '</div>' + origLink(mp) + '</div></div>' +
