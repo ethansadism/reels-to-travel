@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
+<meta name="color-scheme" content="light" />
 <link rel="icon" href="data:," />
 <title>台南旅遊規劃 — 一起投票選景點</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
 :root{
-color-scheme:light dark;
+color-scheme:light; /* 固定淺色，不跟瀏覽器的深色模式 */
 --nav-h:56px;
 --bg:#f5efe3; --surface:#fffdf8; --surface2:#f1eadd; --ink:#22332c; --ink2:#5d6f63;
 --line:#ddd2bd; --accent:#b4552d; --accent-ink:#fffaf2; --teal:#1e4d43; --teal-ink:#fff; --teal-soft:#e3ece2;
@@ -21,17 +21,6 @@ color-scheme:light dark;
 --mapunv:#8f6710; --hero:#1e4d43; --hero-ink:#f5efe3; --hero-sub:#d8ddc9;
 --r-sm:10px; --r:14px; --r-lg:18px;
 --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
-}
-@media (prefers-color-scheme: dark){
-:root{
---bg:#171d1a; --surface:#212a25; --surface2:#28332c;
---ink:#ece5d3; --ink2:#a9b3a2; --line:#3a463c; --accent:#d98a5f; --accent-ink:#241408;
---teal:#7fbfa9; --teal-ink:#0d1a17; --teal-soft:#24382f;
---warn-bg:#38301c; --warn-ink:#dfc584; --warn-line:#66582e;
---bad-bg:#3a2a20; --bad-ink:#dfa583; --bad-line:#6b4a33;
---chip:#2c362e; --shadow:0 1px 3px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.3);
---mapunv:#dcb968; --hero:#16211c; --hero-sub:#b9c3b0;
-}
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:calc(var(--nav-h) + 90px);-webkit-text-size-adjust:100%}
@@ -46,7 +35,8 @@ button,[role="button"],select,summary,input:not([type="checkbox"]){min-height:2.
 button{font-family:inherit}
 a{color:var(--teal)}
 h1,h2,h3{text-wrap:balance}
-.wrap{max-width:1360px;margin:0 auto;padding:0 clamp(14px,3vw,28px)}
+/* 螢幕越大版面越寬；用畫面高度限制，讓 4 欄的直式影片還是一個畫面放得下 */
+.wrap{max-width:clamp(1360px,160svh,2000px);margin:0 auto;padding:0 clamp(14px,3vw,28px)}
 .hidden{display:none!important}
 
 /* ---- top nav ---- */
@@ -64,7 +54,7 @@ h1,h2,h3{text-wrap:balance}
 .acct{grid-area:acct;display:flex;gap:2px;align-items:center;min-width:0}
 .who{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:10em}
 .linkbtn{background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit;padding:0 6px;min-height:2.5rem}
-.vstatus{margin:0;padding-bottom:8px;font-size:.88rem;font-weight:700;line-height:1.4;color:#ffd9c8}
+.vstatus{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;margin:0;padding:6px 16px;border-radius:999px;background:var(--hero);box-shadow:var(--shadow);font-size:.88rem;font-weight:700;line-height:1.4;color:#ffd9c8}
 .vstatus:empty{display:none}
 .vstatus.err{color:#ffa58f}
 
@@ -86,7 +76,7 @@ h2.sec .cnt{font-family:inherit;font-size:.9rem;color:var(--ink2);font-weight:40
 .legend.ok{color:var(--teal)}.legend.unv{color:var(--mapunv)}
 
 /* ---- toolbar ---- */
-.toolbar{position:sticky;top:var(--nav-h);z-index:20;background:var(--bg);margin:0 calc(-1*clamp(14px,3vw,28px)) 14px;padding:10px clamp(14px,3vw,28px);border-bottom:1px solid var(--line)}
+.toolbar{position:sticky;top:var(--nav-h);z-index:20;background:var(--bg);margin:0 calc(-1*clamp(14px,3vw,28px)) 14px;padding:10px clamp(14px,3vw,28px)}
 #searchTools{display:contents} /* 外層只用來整組隱藏；不能自成區塊，否則工具列黏不住 */
 .toolbar input[type="search"]{
 display:block;width:100%;padding:8px 16px;border:1px solid var(--line);border-radius:999px;
@@ -102,16 +92,16 @@ border-radius:999px;padding:4px 16px;font-size:.88rem;cursor:pointer;min-height:
 .shown{margin-left:auto;flex:none;font-size:.82rem;color:var(--ink2);padding-left:8px;white-space:nowrap}
 .postsbtn{flex:none;border-style:dashed}
 
-/* ---- cards ---- */
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;gap:14px}
+/* ---- cards ----
+   參考 Airbnb 房源卡的排法：影片在上、資訊在下，沒有外框和分隔線，靠留白分組；
+   只有「已選」的卡片用淡底色標示。 */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;gap:28px 16px}
 @media (max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:780px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
-.card{
-position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow);
-display:flex;flex-direction:column;gap:8px;padding:14px 14px 12px;overflow:hidden;transition:border-color .15s,background-color .15s;
-}
-.card.selected{border-color:var(--teal);background:color-mix(in srgb,var(--teal-soft) 55%,var(--surface))}
+@media (max-width:520px){.grid{grid-template-columns:minmax(0,1fr);gap:28px}}
+.card{position:relative;display:flex;flex-direction:column;gap:10px;padding:8px;border-radius:var(--r-lg);transition:background-color .15s}
+.card.selected{background:var(--teal-soft)}
+.info{display:flex;flex-direction:column;gap:6px;padding:0 6px 4px}
 .chead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .card h3{font-family:var(--serif);font-size:1.1rem;line-height:1.4;margin:1px 0 0;overflow-wrap:anywhere}
 .pick{
@@ -139,39 +129,36 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .votecount{margin-left:auto;font-size:.82rem;font-weight:700;color:var(--teal)}
 .votecount:empty{display:none}
 
-/* ---- source embeds: flush with the card edges, no inner box ---- */
-.src{margin:auto -14px -12px;border-top:1px solid var(--line)}
+/* ---- source embeds ---- */
+.src{border-radius:14px;overflow:hidden}
 .embedbox{background:var(--surface2);height:520px}
 .embedbox iframe{width:100%;height:100%;border:0;display:block;color-scheme:light}
+.nomedia{display:grid;place-items:center;aspect-ratio:9/16;background:var(--surface2);color:var(--ink2);font-size:.88rem}
 /* Reels：Instagram 把影片放在 4:5 的框裡，9:16 的影片左右會有黑邊。
    外層固定成 9:16，iframe 等比例放大（不變形）並往上移，讓影片區剛好填滿外框；
    上方帳號列和下方按讚列會被裁掉，所以卡片上另外放帳號與原貼文連結。 */
-.embedbox.crop{--zs:1.4222;--hdr:54px;height:auto;aspect-ratio:9/16;position:relative;overflow:hidden;background:#000}
+.embedbox.crop{--zs:1.43;--hdr:55px;border-radius:14px;height:auto;aspect-ratio:9/16;position:relative;overflow:hidden;background:#000}
 .embedbox.crop iframe{position:absolute;left:0;top:calc(var(--hdr) * var(--zs) * -1);width:100%;height:160%;transform-origin:50% 0;transform:scale(var(--zs))}
-.srcmore{padding:0 14px}
 .srcmore summary{cursor:pointer;font-size:.85rem;color:var(--teal);font-weight:500;display:flex;align-items:center;min-height:2.5rem}
-.srcmore .embedbox{margin:0 -14px}
-.origlink{font-size:.8rem;display:inline-block;padding:6px 14px 4px}
-.srcmore .origlink{padding-left:0}
+.srcmore .embedbox{margin-bottom:4px}
+.origlink{font-size:.8rem;display:inline-block;align-self:flex-start}
 
 /* ---- 影片卡：一支影片提到多個地點 ----
-   影片固定佔一格寬；地點清單每欄約 4 個，地點多就往旁邊加欄（卡片變成 2、3、4 格寬），
-   用 1px 分隔線切開、每列平均撐滿，不留空白格。 */
-.card.group{--cols:1;grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;padding:0;overflow:clip}
+   整組放在一塊淡色底板上；左邊跟一般卡一樣是影片在上、標題在下，
+   右邊地點清單不畫線，靠間距分開。地點多就往旁邊加欄（卡片變成 2、3、4 格寬）。 */
+.card.group{--cols:1;grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;background:var(--surface);box-shadow:var(--shadow);align-content:start}
 .card.group.g2{--cols:2;grid-column:span 3;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
 .card.group.g3{--cols:3;grid-column:span 4;grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
-.gvideo{display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0}
-.gstick{flex:1;display:flex;flex-direction:column;gap:8px;padding:14px 14px 12px}
-.gstick .src{margin:0 -14px -12px}
-.ghead{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:2.25rem}
-.card.tall .gstick{flex:none;position:sticky;top:calc(var(--nav-h, 0px) + 108px)}
-.card.tall .ghead{flex:none}
-@media (max-width:720px){ .card.tall .gstick{top:calc(var(--nav-h, 0px) + 8px)} } /* 這個寬度工具列不黏在上面 */
-.gtitle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.gplaces{display:flex;flex-wrap:wrap;align-content:stretch;gap:1px;background:var(--line);min-width:0}
-.gplace{flex:1 1 calc(100% / var(--cols) - 1px);min-width:0;display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--surface);transition:background-color .15s}
-.gplace .meta{margin-top:auto}
-.gplace.selected{background:color-mix(in srgb,var(--teal-soft) 55%,var(--surface))}
+.gvideo{min-width:0}
+/* 地點清單比影片高時，影片黏在畫面上，往下投票時還看得到 */
+.gstick{display:flex;flex-direction:column;gap:10px;position:sticky;top:calc(var(--nav-h, 0px) + 108px)}
+.ghead{display:flex;flex-direction:column;gap:2px;padding:0 6px}
+.gtitle{margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.gsub{font-size:.82rem;color:var(--ink2)}
+.gstick .origlink{padding:0 6px}
+.gplaces{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px;min-width:0}
+.gplace{flex:1 1 calc(100% / var(--cols) - 8px);min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:14px;transition:background-color .15s}
+.gplace.selected{background:var(--teal-soft)}
 .gplace .note{-webkit-line-clamp:2}
 @media (max-width:1100px){
 .card.group.g3{--cols:2;grid-column:span 3;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
@@ -179,10 +166,12 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 @media (max-width:780px){
 .card.group.g2,.card.group.g3{--cols:1;grid-column:span 2;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+@media (max-width:720px){ .gstick{top:calc(var(--nav-h, 0px) + 8px)} } /* 這個寬度工具列不黏在上面 */
 @media (max-width:520px){
 .card.group,.card.group.g2,.card.group.g3{grid-column:auto;grid-template-columns:minmax(0,1fr)}
-.gvideo{border-right:0;border-bottom:1px solid var(--line)}
-.card.tall .gstick{position:static}
+.gstick{position:static}
+/* 手機：影片高度限制在一個畫面內，連名稱和「想去」都看得到 */
+.embedbox.crop,.nomedia{width:100%;max-width:max(260px, calc((100svh - 190px) * 9 / 16));margin:0 auto}
 }
 
 /* ---- 沒有投票頁時的說明 / 開票結果視窗 ---- */
@@ -193,8 +182,6 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .nav .btn.ghost{color:var(--hero-ink);padding:8px 14px}
 .btnn{display:none;margin-left:6px;background:rgba(255,255,255,.28);border-radius:999px;font-size:.78rem;padding:0 7px;line-height:1.5}
 .btnn:empty{display:none!important}
-.gtitle{margin:0}
-.gsub{font-size:.82rem;color:var(--ink2)}
 
 /* ---- source-post drawer ---- */
 .drawer{
@@ -303,7 +290,10 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 .auth .hint{font-size:.8rem;color:var(--ink2);margin:6px 0 0}
 
 @media (max-width:720px){
-.nav-in{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"brand acct" "tabs save";gap:0 10px}
+/* 第一列（站名、帳號）跟著捲走，只有分頁＋儲存那一列黏在上面 */
+.nav{top:-40px}
+.nav-in{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"brand acct" "tabs save";grid-template-rows:40px auto;gap:0 10px;padding-top:0;padding-bottom:4px}
+.acct .linkbtn{min-height:2.25rem}
 .brand{font-size:1.1rem}
 .acct{justify-self:end}
 .navtab{padding:4px 10px;white-space:nowrap}
@@ -578,13 +568,15 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ re
 var PIN_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
 var CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 
-function embedHtml(p){
-var isReel = /instagram\.com\/reel\//.test(p.url || '');
-return (p.embed_url? '<div class="embedbox' + (isReel? ' crop': '') + '" data-embed="' + esc(p.embed_url) + '"></div>': '') +
-'<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + (isReel && p.author? '@' + esc(p.author) + '・': '') + '開啟原貼文 ↗</a>';
+function isReelPost(p){ return /instagram\.com\/reel\//.test(p.url || '');}
+function embedBox(p){
+return p.embed_url? '<div class="embedbox' + (isReelPost(p)? ' crop': '') + '" data-embed="' + esc(p.embed_url) + '"></div>': '';
 }
+function origLink(p){
+return '<a class="origlink" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + (isReelPost(p) && p.author? '@' + esc(p.author) + '・': '') + '開啟原貼文 ↗</a>';
+}
+function embedHtml(p){ return embedBox(p) + origLink(p);}
 
-// 地點卡裡共用的小零件：徽章、地址（點了開地圖）、投票按鈕
 function placeBadges(pl){
 var b = '';
 if(pl.needs_check) b += '<span class="badge warn">⚠ 需確認</span>';
@@ -648,23 +640,18 @@ if(hay.indexOf(q) === -1) return;
 shown++;
 // 1) 一般卡片：這個地點有自己獨有的貼文（或完全沒有貼文）。filter=multi 時只看影片卡。
 if((singles.length || !multiPost) && filter !== 'multi'){
-var srcHtml = '';
-if(singles.length){
-// 第一篇直接顯示預覽；同一地點如果有很多篇（例如「地點待確認」），其餘收進摺疊
-srcHtml = '<div class="src">' + embedHtml(singles[0]);
-if(singles.length > 1){
-srcHtml += '<details class="srcmore"><summary>其他 ' + (singles.length - 1) + ' 篇來源貼文</summary>' +
-singles.slice(1).map(embedHtml).join('') + '</details>';
-}
-srcHtml += '</div>';
-}
+// 影片（或沒有貼文時的佔位）放上面，名稱和資訊放下面
+var media = singles.length? '<div class="src">' + embedBox(singles[0]) + '</div>': '<div class="src"><div class="nomedia">沒有來源貼文</div></div>';
+// 同一地點如果有很多篇（例如「地點待確認」），其餘收進摺疊
+var more = singles.length > 1? '<details class="srcmore"><summary>其他 ' + (singles.length - 1) + ' 篇來源貼文</summary><div class="src">' +
+singles.slice(1).map(embedHtml).join('</div><div class="src">') + '</div></details>': '';
 var on = !!selected[pl.id];
-html += '<article class="card' + (on? ' selected': '') + '" data-sel data-card="' + pl.id + '">' +
-'<div class="chead"><h3>' + esc(pl.name) + '</h3>' + pickBtn(pl, on) + '</div>' +
+html += '<article class="card' + (on? ' selected': '') + '" data-sel data-card="' + pl.id + '">' + media +
+'<div class="info"><div class="chead"><h3>' + esc(pl.name) + '</h3>' + pickBtn(pl, on) + '</div>' +
 (pl.note_zh? '<p class="note">' + esc(pl.note_zh) + '</p>': '') +
 placeMapLink(pl) +
 '<div class="meta">' + placeBadges(pl) + '</div>' +
-srcHtml + '</article>';
+(singles.length? origLink(singles[0]): '') + more + '</div></article>';
 }
 // 2) 影片卡：每一支「提到 2 個以上地點」的影片一張，列出它提到的所有地點，邊看邊投。
 //    同一個地點出現在幾支影片，就會出現在幾張影片卡裡；勾選會同步（投票是依地點，不是依卡片）
@@ -675,8 +662,8 @@ var rows = byUrl[mp.url];
 // 地點清單每欄放 4 個（高度約等於一支影片），放不下就往旁邊加欄、卡片變寬
 var listCols = Math.min(3, Math.ceil(rows.length / 4));
 html += '<article class="card group g' + listCols + '" data-group="' + esc(mp.url) + '">' +
-'<div class="gvideo"><div class="gstick"><div class="ghead">' + groupTitle(rows, mp.url) + '</div>' +
-'<div class="src">' + embedHtml(mp) + '</div></div></div>' +
+'<div class="gvideo"><div class="gstick"><div class="src">' + embedBox(mp) + '</div>' +
+'<div class="ghead">' + groupTitle(rows, mp.url) + '</div>' + origLink(mp) + '</div></div>' +
 '<div class="gplaces">' +
 rows.map(function(r){
 var rOn = !!selected[r.id];
@@ -692,23 +679,7 @@ document.getElementById('grid').innerHTML = html;
 document.getElementById('noResult').classList.toggle('hidden', shown > 0);
 document.getElementById('shownCnt').textContent = '顯示 ' + shown + ' / ' + pg.places.length;
 bindCards();
-watchGroups();
 updateCardCounts();
-}
-
-// 清單比影片高很多時（地點很多、或畫面窄），讓影片黏在畫面上，往下投票時還看得到
-var groupRO = ('ResizeObserver' in window)? new ResizeObserver(function(entries){
-entries.forEach(function(en){
-var card = en.target.closest('.card'); if(!card) return;
-var video = card.querySelector('.gstick .src'); // 量影片本身（.gstick 會被拉高，不能量它）
-card.classList.toggle('tall', en.target.offsetHeight > video.offsetHeight + 220);
-});
-}): null;
-function watchGroups(){
-if(!groupRO) return;
-groupRO.disconnect();
-var lists = document.querySelectorAll('.card.group .gplaces');
-for(var i=0;i<lists.length;i++) groupRO.observe(lists[i]);
 }
 
 // 影片卡標題：用 Sheet「貼文標題」欄（同一支影片的列填一樣的標題），副標題是地點數；沒填就用預設
@@ -801,6 +772,7 @@ function setVoteStatus(msg, isErr){
 var el = document.getElementById('voteStatus');
 el.textContent = msg;
 el.classList.toggle('err', !!isErr);
+if(!isErr) setTimeout(function(){ if(el.textContent === msg) el.textContent = '';}, 5000);
 }
 
 function applyTotals(data){
@@ -1570,9 +1542,13 @@ document.addEventListener('keydown', function(e){ if(e.key === 'Escape') setDraw
 
 // 頂端導覽列高度同步給 CSS（工具列要貼在它下面）
 var navEl = document.getElementById('nav');
-function syncNavH(){ document.documentElement.style.setProperty('--nav-h', navEl.offsetHeight + 'px');}
+function syncNavH(){
+var hiddenPart = -parseFloat(getComputedStyle(navEl).top) || 0; // 手機版第一列會捲走
+document.documentElement.style.setProperty('--nav-h', (navEl.offsetHeight - hiddenPart) + 'px');
+}
+window.addEventListener('resize', syncNavH);
 syncNavH();
-if('ResizeObserver' in window) new ResizeObserver(syncNavH).observe(navEl); else window.addEventListener('resize', syncNavH);
+if('ResizeObserver' in window) new ResizeObserver(syncNavH).observe(navEl);
 
 renderAll();
 setView(location.hash.slice(1), false);
