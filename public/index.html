@@ -87,6 +87,7 @@ h2.sec .cnt{font-family:inherit;font-size:.9rem;color:var(--ink2);font-weight:40
 
 /* ---- toolbar ---- */
 .toolbar{position:sticky;top:var(--nav-h);z-index:20;background:var(--bg);margin:0 calc(-1*clamp(14px,3vw,28px)) 14px;padding:10px clamp(14px,3vw,28px);border-bottom:1px solid var(--line)}
+#searchTools{display:contents} /* 外層只用來整組隱藏；不能自成區塊，否則工具列黏不住 */
 .toolbar input[type="search"]{
 display:block;width:100%;padding:8px 16px;border:1px solid var(--line);border-radius:999px;
 background:var(--surface);color:var(--ink);font:inherit;font-size:.95rem;min-height:2.5rem;
@@ -102,7 +103,7 @@ border-radius:999px;padding:4px 16px;font-size:.88rem;cursor:pointer;min-height:
 .postsbtn{flex:none;border-style:dashed}
 
 /* ---- cards ---- */
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;gap:14px}
 @media (max-width:1100px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:780px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -154,21 +155,34 @@ display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hi
 .srcmore .origlink{padding-left:0}
 
 /* ---- 影片卡：一支影片提到多個地點 ----
-   跟一般卡同樣的結構：上面一條標題列、下面影片貼齊卡片邊緣（寬度等於一格），
-   右邊是地點清單，每個地點的字體、按鈕和一般卡一樣，用分隔線切開，高度平均分配，不留空白。 */
-.card.group{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0}
-.gvideo{display:flex;flex-direction:column;gap:8px;padding:14px 14px 12px;border-right:1px solid var(--line);min-width:0}
-.gvideo .src{margin:0 -14px -12px}
+   影片固定佔一格寬；地點清單每欄約 4 個，地點多就往旁邊加欄（卡片變成 2、3、4 格寬），
+   用 1px 分隔線切開、每列平均撐滿，不留空白格。 */
+.card.group{--cols:1;grid-column:span 2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;padding:0;overflow:clip}
+.card.group.g2{--cols:2;grid-column:span 3;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.card.group.g3{--cols:3;grid-column:span 4;grid-template-columns:minmax(0,1fr) minmax(0,3fr)}
+.gvideo{display:flex;flex-direction:column;border-right:1px solid var(--line);min-width:0}
+.gstick{flex:1;display:flex;flex-direction:column;gap:8px;padding:14px 14px 12px}
+.gstick .src{margin:0 -14px -12px}
 .ghead{flex:1;display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:2.25rem}
+.card.tall .gstick{flex:none;position:sticky;top:calc(var(--nav-h, 0px) + 108px)}
+.card.tall .ghead{flex:none}
+@media (max-width:720px){ .card.tall .gstick{top:calc(var(--nav-h, 0px) + 8px)} } /* 這個寬度工具列不黏在上面 */
 .gtitle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.gplaces{display:flex;flex-direction:column;min-width:0}
-.gplace{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:14px;border-bottom:1px solid var(--line);transition:background-color .15s}
-.gplace:last-child{border-bottom:0}
+.gplaces{display:flex;flex-wrap:wrap;align-content:stretch;gap:1px;background:var(--line);min-width:0}
+.gplace{flex:1 1 calc(100% / var(--cols) - 1px);min-width:0;display:flex;flex-direction:column;gap:8px;padding:14px;background:var(--surface);transition:background-color .15s}
+.gplace .meta{margin-top:auto}
 .gplace.selected{background:color-mix(in srgb,var(--teal-soft) 55%,var(--surface))}
 .gplace .note{-webkit-line-clamp:2}
+@media (max-width:1100px){
+.card.group.g3{--cols:2;grid-column:span 3;grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+}
+@media (max-width:780px){
+.card.group.g2,.card.group.g3{--cols:1;grid-column:span 2;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
 @media (max-width:520px){
-.card.group{grid-column:auto;grid-template-columns:minmax(0,1fr)}
+.card.group,.card.group.g2,.card.group.g3{grid-column:auto;grid-template-columns:minmax(0,1fr)}
 .gvideo{border-right:0;border-bottom:1px solid var(--line)}
+.card.tall .gstick{position:static}
 }
 
 /* ---- 沒有投票頁時的說明 / 開票結果視窗 ---- */
@@ -609,9 +623,11 @@ multiPosts.forEach(function(mp){
 if(groupsDone[mp.url]) return;
 groupsDone[mp.url] = true;
 var rows = byUrl[mp.url];
-html += '<article class="card group" data-group="' + esc(mp.url) + '">' +
-'<div class="gvideo"><div class="ghead">' + groupTitle(rows, mp.url) + '</div>' +
-'<div class="src">' + embedHtml(mp) + '</div></div>' +
+// 地點清單每欄放 4 個（高度約等於一支影片），放不下就往旁邊加欄、卡片變寬
+var listCols = Math.min(3, Math.ceil(rows.length / 4));
+html += '<article class="card group g' + listCols + '" data-group="' + esc(mp.url) + '">' +
+'<div class="gvideo"><div class="gstick"><div class="ghead">' + groupTitle(rows, mp.url) + '</div>' +
+'<div class="src">' + embedHtml(mp) + '</div></div></div>' +
 '<div class="gplaces">' +
 rows.map(function(r){
 var rOn = !!selected[r.id];
@@ -627,7 +643,23 @@ document.getElementById('grid').innerHTML = html;
 document.getElementById('noResult').classList.toggle('hidden', shown > 0);
 document.getElementById('shownCnt').textContent = '顯示 ' + shown + ' / ' + pg.places.length;
 bindCards();
+watchGroups();
 updateCardCounts();
+}
+
+// 清單比影片高很多時（地點很多、或畫面窄），讓影片黏在畫面上，往下投票時還看得到
+var groupRO = ('ResizeObserver' in window)? new ResizeObserver(function(entries){
+entries.forEach(function(en){
+var card = en.target.closest('.card'); if(!card) return;
+var video = card.querySelector('.gstick .src'); // 量影片本身（.gstick 會被拉高，不能量它）
+card.classList.toggle('tall', en.target.offsetHeight > video.offsetHeight + 220);
+});
+}): null;
+function watchGroups(){
+if(!groupRO) return;
+groupRO.disconnect();
+var lists = document.querySelectorAll('.card.group .gplaces');
+for(var i=0;i<lists.length;i++) groupRO.observe(lists[i]);
 }
 
 // 影片卡標題：用 Sheet「貼文標題」欄（同一支影片的列填一樣的標題），副標題是地點數；沒填就用預設
