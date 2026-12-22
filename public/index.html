@@ -266,8 +266,8 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .legnone{font-style:italic}
 .legnote{overflow-wrap:anywhere}
 .legbtns{display:flex;gap:10px;margin-left:auto}
-.linkbtn{border:0;background:none;color:var(--teal);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;padding:6px 0;min-height:2rem;text-decoration:none}
-.linkbtn:hover{text-decoration:underline}
+.legbtn{border:0;background:none;color:var(--teal);font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;padding:6px 0;min-height:2rem;text-decoration:none}
+.legbtn:hover{text-decoration:underline}
 .est{font-size:.7rem;font-weight:700;border-radius:999px;padding:0 7px;background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
 .est.ai{background:var(--teal-soft);color:var(--teal);border-color:transparent}
 .tl-warn{margin-top:6px;font-size:.82rem;font-weight:700;color:var(--bad-ink);background:var(--bad-bg);border:1px solid var(--bad-line);border-radius:var(--r-sm);padding:4px 8px}
@@ -1578,9 +1578,9 @@ leg.source === 'agent'? '<span class="est ai" title="AI 助理填的，可能是
 (leg.note? '<span class="legnote">' + esc(leg.note) + '</span>': '');
 }else html += '<span class="legnone">還沒有交通資料</span>';
 html += '<span class="legbtns">' +
-(canEdit? '<button type="button" class="linkbtn" data-legedit="' + esc(a) + '|' + esc(b) + '">' + (leg? '編輯': '＋ 填交通') + '</button>' +
-(leg && leg.source !== 'estimate'? '': '<button type="button" class="linkbtn" data-legest="' + esc(a) + '|' + esc(b) + '">估算</button>'): '') +
-'<a class="linkbtn" href="' + esc(dirUrl(a, b, mode)) + '" target="_blank" rel="noopener">查路線 ↗</a></span></div></div>';
+(canEdit? '<button type="button" class="legbtn" data-legedit="' + esc(a) + '|' + esc(b) + '">' + (leg? '編輯': '＋ 填交通') + '</button>' +
+(leg && leg.source !== 'estimate'? '': '<button type="button" class="legbtn" data-legest="' + esc(a) + '|' + esc(b) + '">估算</button>'): '') +
+'<a class="legbtn" href="' + esc(dirUrl(a, b, mode)) + '" target="_blank" rel="noopener">查路線 ↗</a></span></div></div>';
 return html;
 }
 function renderPlan(){
