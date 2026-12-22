@@ -6,6 +6,10 @@
 - 前端：`public/index.html`（地點資料內嵌在檔案裡的 `var DATA = …`）。
 - 註冊需要邀請碼（`INVITE_CODE`）；設 `REGISTRATION=closed` 則完全關閉註冊。管理者（`ADMIN_USERS`）登入後，底部有「管理成員」可以幫忘記密碼的朋友重設密碼。
 
+## 讓 AI 助理排行程
+
+行程有版本紀錄；開通 AI 金鑰後，助理可以直接讀、改行程。見 [docs/agent-api.md](docs/agent-api.md)。測試：`node --test test/*.test.js`。
+
 ## Muse 的 Google Sheet 同步
 
 Muse 建好 Google Sheet（一個檔案多張工作表，每張＝一個投票頁）並分享給網站的服務帳號後，管理者在網站上按「匯入 Muse 的表格…」貼上連結，之後每小時自動同步。畫面上的彈出視窗有給 Muse 的提示詞（含欄位格式）。

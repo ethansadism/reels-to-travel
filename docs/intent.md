@@ -40,6 +40,8 @@ Muse 建 Google Sheet（一個檔案多張工作表）
 - 目前只有管理者（`ADMIN_USERS` 或 `users.role = 'admin'`）能貼 Sheet 連結、移除 Sheet、管理成員。
 - Sheet 地點要登入才看得到。沒登入、或還沒匯入任何 Sheet 時，投票頁是空白說明（已移除原本的「Instagram 收藏」內建頁；它的投票在 2026-12 一次性清掉，備份在 `kv.removed_builtin_backup`）。
 - 行程：所有登入者共同編輯。候選池 = 所選投票頁裡票數 > 0 的地點；排第幾天、順序存在 `plan_items`。
+- 版本：改了直接生效（不做審核），每次改動存一版完整快照（`plan_versions`），可手動命名、可還原；還原是新增一版，不刪歷史。
+- AI 助理：走 HTTP API + Bearer 金鑰（見 `docs/agent-api.md`），MCP 暫不做。全站總開關和每人開關都預設關；金鑰只能打白名單端點，新路由預設拒絕。
 
 ## 待定（要改請先問 Ethan）
 
