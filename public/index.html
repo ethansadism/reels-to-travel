@@ -283,6 +283,9 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .sumtbl th{color:var(--ink2);font-weight:500}
 .sheetrow .serr,.sumtbl .serr{color:var(--bad-ink);font-weight:700}
 dialog.auth.wide{width:min(660px,94vw);max-height:92vh;overflow:auto}
+.auth select{width:100%;min-height:2.5rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;padding:0 8px}
+.auth label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);cursor:pointer;min-height:2.25rem}
+.auth label.chk input{width:auto}
 .auth textarea{width:100%;min-height:15em;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;font-size:.85rem;line-height:1.55;resize:vertical}
 
 /* ---- auth dialog ---- */
@@ -311,6 +314,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 .savebox .btn,.nav .btn.ghost{padding:8px 9px;font-size:.88rem;white-space:nowrap}
 .btnn{margin-left:4px;padding:0 6px}
 .who{max-width:7em}
+.acct .linkbtn{white-space:nowrap;padding:0 4px;font-size:.9rem}
 .shown{display:none}
 .toolbar{position:static}
 }
@@ -334,6 +338,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <div class="acct">
 <span class="who" id="who">尚未登入</span>
 <button class="linkbtn" id="authBtn">登入／註冊</button>
+<button class="linkbtn hidden" id="tokenBtn">AI 金鑰</button>
 <button class="linkbtn hidden" id="adminBtn">管理成員</button>
 <button class="linkbtn hidden" id="logoutBtn">登出</button>
 </div>
@@ -391,6 +396,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <div class="btnrow">
 <button class="btn ghost" id="addDayBtn">＋ 新增一天</button>
 <button class="btn ghost" id="delDayBtn">－ 刪除最後一天</button>
+<button class="btn ghost hidden" id="verBtn" type="button">版本紀錄</button>
 <span class="toast" id="planToast" role="status"></span>
 </div>
 </section>
@@ -440,10 +446,45 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 
 <dialog class="auth" id="adminDlg">
 <h3>管理成員</h3>
-<p class="hint" style="margin:0 0 8px">幫忘記密碼的朋友設一組新密碼，再私下告訴他。</p>
+<p class="hint" style="margin:0 0 8px">幫忘記密碼的朋友設一組新密碼，再私下告訴對方。</p>
+<label class="chk"><input type="checkbox" id="apiGlobal"> 開放 AI 金鑰功能（總開關）</label>
+<p class="hint" style="margin:2px 0 8px">下面可以逐人開放。關掉任一開關會立刻撤銷相關的金鑰。</p>
 <div id="adminList" style="max-height:50vh;overflow:auto"></div>
 <p class="err" id="adminMsg" aria-live="polite"></p>
 <div class="row"><button type="button" class="btn ghost" id="adminClose" style="color:var(--ink)">關閉</button></div>
+</dialog>
+
+<dialog class="auth wide" id="tokenDlg">
+<h3>AI 金鑰</h3>
+<p class="hint" style="margin:0 0 8px">給 Claude 或其他 AI 助理讀取、修改行程用。金鑰不能投票、改密碼或管理表格。拿到金鑰的人就能改行程，不要貼在聊天室或公開的地方。</p>
+<div id="tokenList"></div>
+<div id="tokenNew" class="hidden">
+<label for="tkShow">新金鑰（只顯示這一次，請現在複製）</label>
+<input id="tkShow" readonly autocomplete="off">
+<button type="button" class="smallbtn" id="tkCopy" style="margin-top:6px">複製</button>
+</div>
+<form id="tokenForm" novalidate>
+<label for="tkName">新金鑰名稱（例如 Claude）</label>
+<input id="tkName" maxlength="30" autocomplete="off">
+<label for="tkDays">有效期限</label>
+<select id="tkDays"><option value="7">7 天</option><option value="30" selected>30 天</option><option value="90">90 天</option></select>
+<label for="tkPass">再輸入一次你的登入密碼</label>
+<input id="tkPass" type="password" autocomplete="current-password">
+<p class="err" id="tokenMsg" aria-live="polite"></p>
+<div class="row"><button type="submit" class="btn primary">建立金鑰</button><button type="button" class="btn ghost" id="tokenClose" style="color:var(--ink)">關閉</button></div>
+</form>
+</dialog>
+
+<dialog class="auth wide" id="verDlg">
+<h3>行程版本紀錄</h3>
+<p class="hint" style="margin:0 0 8px">每次改動都會自動記一版（同一人 5 分鐘內的連續微調併成一版）。手動命名的版本不會被自動清掉。還原不會刪掉任何紀錄。</p>
+<form id="verForm" novalidate style="display:flex;gap:8px;align-items:center">
+<input id="verName" maxlength="40" placeholder="幫目前的行程取個名字" aria-label="版本名稱" style="flex:1;min-width:0">
+<button type="submit" class="smallbtn">儲存目前版本</button>
+</form>
+<p class="err" id="verMsg" aria-live="polite"></p>
+<div id="verList"></div>
+<div class="row"><button type="button" class="btn ghost" id="verClose" style="color:var(--ink)">關閉</button></div>
 </dialog>
 
 <dialog class="auth" id="authDlg">
@@ -870,6 +911,7 @@ document.getElementById('who').textContent = me? ('嗨，' + me.displayName): '�
 document.getElementById('authBtn').classList.toggle('hidden', !!me);
 document.getElementById('logoutBtn').classList.toggle('hidden', !me);
 document.getElementById('adminBtn').classList.toggle('hidden', !(me && me.isAdmin));
+document.getElementById('tokenBtn').classList.toggle('hidden', !(me && me.perms && me.perms.apiToken));
 if(votes){
 selected = {};
 votes.forEach(function(id){ if(/^i\d+$/.test(id)) selected[id] = true;});   // Sheet 地點的目錄可能還沒載入，先全部保留
@@ -928,13 +970,20 @@ document.getElementById('logoutBtn').addEventListener('click', function(){
 api('POST','/api/logout').then(function(){ setMe(null, []); setVoteStatus('已登出', false);});
 });
 var adminDlg = document.getElementById('adminDlg');
-function renderAdmin(users){
+function renderAdmin(data){
+var users = data.users;
+document.getElementById('apiGlobal').checked = !!data.apiEnabled;
 var box = document.getElementById('adminList');
 box.innerHTML = users.map(function(u){
-return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)">' +
+return '<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div style="display:flex;gap:8px;align-items:center">' +
 '<span style="flex:1"><b>' + esc(u.displayName) + '</b> <span class="pid">@' + esc(u.username) + '</span></span>' +
-'<button type="button" class="btn ghost" style="color:var(--ink);padding:4px 10px;min-height:2rem" data-reset="' + esc(u.username) + '">重設密碼</button></div>';
+'<button type="button" class="btn ghost" style="color:var(--ink);padding:4px 10px;min-height:2rem" data-reset="' + esc(u.username) + '">重設密碼</button></div>' +
+(u.isAdmin? '<span class="pid">管理者：總開關打開就能用 AI 金鑰</span>':
+'<label class="chk"><input type="checkbox" data-api="' + esc(u.username) + '"' + (u.apiEnabled? ' checked': '') + '> 可以用 AI 金鑰</label>') +
+(u.tokens? '<span class="pid">　使用中的金鑰 ' + u.tokens + ' 把</span>': '') + '</div>';
 }).join('') || '<p class="empty">還沒有成員</p>';
+var cbs = box.querySelectorAll('[data-api]');
+for(var c=0;c<cbs.length;c++) cbs[c].addEventListener('change', function(){ setApiAccess({username:this.getAttribute('data-api'), enabled:this.checked});});
 var bs = box.querySelectorAll('[data-reset]');
 for(var i=0;i<bs.length;i++) bs[i].addEventListener('click', function(){
 var name = this.getAttribute('data-reset');
@@ -949,11 +998,80 @@ document.getElementById('adminBtn').addEventListener('click', function(){
 document.getElementById('adminMsg').textContent = '';
 api('GET','/api/admin/users').then(function(d){
 if(!d.ok){ setVoteStatus(d.error || '無法載入成員', true); return;}
-renderAdmin(d.users);
+renderAdmin(d);
 if(typeof adminDlg.showModal === 'function') adminDlg.showModal(); else adminDlg.setAttribute('open','');
 });
 });
 document.getElementById('adminClose').addEventListener('click', function(){ adminDlg.close();});
+function setApiAccess(body){
+api('POST','/api/admin/api-access', body).then(function(d){
+document.getElementById('adminMsg').textContent = d.ok? '已更新': (d.error || '失敗');
+return d.ok? d: api('GET','/api/admin/users');
+}).then(function(d){
+if(d && d.ok) renderAdmin(d);
+return api('GET','/api/me');
+}).then(function(d){
+if(!d || !d.ok || !d.user) return;
+me = d.user;
+document.getElementById('tokenBtn').classList.toggle('hidden', !(me.perms && me.perms.apiToken));
+}).catch(function(){ document.getElementById('adminMsg').textContent = '網路異常，請再試一次';});
+}
+document.getElementById('apiGlobal').addEventListener('change', function(){
+if(!this.checked && !window.confirm('關掉總開關會撤銷所有人的金鑰，之後要重新建立。確定嗎？')){ this.checked = true; return;}
+setApiAccess({enabled:this.checked});
+});
+
+// ---------- AI 金鑰 ----------
+var tokenDlg = document.getElementById('tokenDlg');
+function fmtTime(ms){ return new Date(ms).toLocaleString('zh-TW', {month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});}
+function showDlg(d){ if(typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open','');}
+function renderTokens(list){
+var box = document.getElementById('tokenList');
+box.innerHTML = list.map(function(t){
+return '<div class="sheetrow"><div class="sinfo"><b>' + esc(t.name) + '</b> <span class="pid">' + esc(t.prefix) + '…</span><br>到期 ' + fmtTime(t.expiresAt) +
+'・' + (t.lastUsedAt? '上次使用 ' + fmtTime(t.lastUsedAt): '還沒用過') + '</div>' +
+'<button type="button" class="smallbtn" data-revoke="' + t.id + '">撤銷</button></div>';
+}).join('') || '<p class="hint">目前沒有使用中的金鑰</p>';
+}
+function clearNewToken(){ document.getElementById('tkShow').value = ''; document.getElementById('tokenNew').classList.add('hidden');}
+document.getElementById('tokenBtn').addEventListener('click', function(){
+document.getElementById('tokenMsg').textContent = '';
+clearNewToken();
+api('GET','/api/tokens').then(function(d){
+if(!d.ok){ setVoteStatus(d.error || '無法載入金鑰', true); return;}
+renderTokens(d.tokens);
+showDlg(tokenDlg);
+});
+});
+document.getElementById('tokenList').addEventListener('click', function(e){
+var id = e.target.getAttribute && e.target.getAttribute('data-revoke');
+if(!id || !window.confirm('撤銷後用這把金鑰的助理就連不上了，確定嗎？')) return;
+api('POST','/api/tokens/revoke',{id:Number(id)}).then(function(d){
+if(d.ok){ clearNewToken(); renderTokens(d.tokens);} else document.getElementById('tokenMsg').textContent = d.error || '失敗';
+});
+});
+document.getElementById('tokenForm').addEventListener('submit', function(e){
+e.preventDefault();
+var msg = document.getElementById('tokenMsg');
+msg.textContent = '';
+api('POST','/api/tokens',{name:document.getElementById('tkName').value.trim(), days:Number(document.getElementById('tkDays').value), password:document.getElementById('tkPass').value}).then(function(d){
+if(!d.ok){ msg.textContent = d.error || '失敗'; return;}
+document.getElementById('tkPass').value = '';
+document.getElementById('tkName').value = '';
+document.getElementById('tkShow').value = d.token;
+document.getElementById('tokenNew').classList.remove('hidden');
+renderTokens(d.tokens);
+}).catch(function(){ msg.textContent = '網路異常，請再試一次';});
+});
+document.getElementById('tkCopy').addEventListener('click', function(){
+var el = document.getElementById('tkShow'), btn = this;
+el.select();
+var done = function(){ btn.textContent = '已複製'; setTimeout(function(){ btn.textContent = '複製';}, 1500);};
+if(navigator.clipboard) navigator.clipboard.writeText(el.value).then(done, function(){});
+else { document.execCommand('copy'); done();}
+});
+document.getElementById('tokenClose').addEventListener('click', function(){ tokenDlg.close();});
+tokenDlg.addEventListener('close', function(){ clearNewToken(); document.getElementById('tkPass').value = '';});
 function loadMe(){
 api('GET','/api/me').then(function(data){
 if(!data.ok) return;
@@ -1190,15 +1308,15 @@ function planPageOn(id){ return !planPageSel || planPageSel.indexOf(id) !== -1;}
 function loadPlan(){
 return api('GET','/api/plan').then(function(d){
 if(!d.ok) return;
-var changed = JSON.stringify(d) !== JSON.stringify({ok:true, days:planData.days, items:planData.items});
-planData = {days:d.days, items:d.items};
+var changed = d.rev !== planData.rev;
+planData = d;
 if(changed && !dragId) renderPlan();
 }).catch(function(){});
 }
 function planMove(placeId, day, index){
 if(!me){ openAuth('login'); return;}
 api('POST','/api/plan/move',{placeId:placeId, day:day, index:index}).then(function(d){
-if(d.ok){ planData = {days:d.days, items:d.items}; renderPlan();}
+if(d.ok){ planData = d; renderPlan();}
 else toast('planToast', d.error || '移動失敗');
 }).catch(function(){ toast('planToast','網路異常，請再試一次');});
 }
@@ -1227,6 +1345,7 @@ var canEdit = !!(me && me.perms && me.perms.editPlan);
 document.getElementById('planLogin').classList.toggle('hidden', !!me);
 document.getElementById('addDayBtn').classList.toggle('hidden', !canEdit);
 document.getElementById('delDayBtn').classList.toggle('hidden', !canEdit);
+document.getElementById('verBtn').classList.toggle('hidden', !canEdit);
 // 選投票頁
 var pp = document.getElementById('planPages');
 pp.innerHTML = PAGES.map(function(pg){
@@ -1309,14 +1428,59 @@ planMove(id, day, index);
 });
 document.getElementById('addDayBtn').addEventListener('click', function(){
 api('POST','/api/plan/days',{days:planData.days + 1}).then(function(d){
-if(d.ok){ planData = {days:d.days, items:d.items}; renderPlan();} else toast('planToast', d.error || '失敗');
+if(d.ok){ planData = d; renderPlan();} else toast('planToast', d.error || '失敗');
 });
 });
 document.getElementById('delDayBtn').addEventListener('click', function(){
 api('POST','/api/plan/days',{days:planData.days - 1}).then(function(d){
-if(d.ok){ planData = {days:d.days, items:d.items}; renderPlan();} else toast('planToast', d.error || '失敗');
+if(d.ok){ planData = d; renderPlan();} else toast('planToast', d.error || '失敗');
 });
 });
+// ---------- 行程版本 ----------
+var verDlg = document.getElementById('verDlg');
+var VER_KIND = {base:'開始記錄前', auto:'修改', named:'手動儲存', api:'AI 整份更新', restore:'還原'};
+var versions = [];
+function renderVersions(list){
+versions = list;
+var box = document.getElementById('verList');
+box.innerHTML = list.map(function(v){
+var lines = v.days.map(function(l, i){
+var names = l.filter(function(id){ return PLACES[id];}).map(function(id){ return esc(PLACES[id].name);});
+return '第 ' + (i+1) + ' 天：' + (names.join('、') || '（空）');
+}).join('<br>');
+var who = v.by? esc(v.by) + (v.via? '（AI：' + esc(v.via) + '）': ''): '';
+return '<div class="sheetrow"><div class="sinfo"><b>' + (v.label? esc(v.label): (VER_KIND[v.kind] || '修改')) + '</b> ' + fmtTime(v.savedAt) + (who? '・' + who: '') +
+'<details><summary>看內容</summary>' + lines + '</details></div>' +
+'<button type="button" class="smallbtn" data-restore="' + v.id + '">還原</button></div>';
+}).join('') || '<p class="hint">還沒有紀錄，改一次行程就會開始記。</p>';
+}
+document.getElementById('verBtn').addEventListener('click', function(){
+document.getElementById('verMsg').textContent = '';
+api('GET','/api/plan/versions').then(function(d){
+if(!d.ok){ toast('planToast', d.error || '無法載入版本'); return;}
+renderVersions(d.versions);
+showDlg(verDlg);
+});
+});
+document.getElementById('verForm').addEventListener('submit', function(e){
+e.preventDefault();
+var input = document.getElementById('verName'), msg = document.getElementById('verMsg');
+api('POST','/api/plan/versions',{label:input.value.trim()}).then(function(d){
+if(!d.ok){ msg.textContent = d.error || '失敗'; return;}
+msg.textContent = ''; input.value = '';
+renderVersions(d.versions);
+});
+});
+document.getElementById('verList').addEventListener('click', function(e){
+var id = e.target.getAttribute && e.target.getAttribute('data-restore');
+if(!id || !window.confirm('把行程換回這個版本？現在的行程仍保留在紀錄裡。')) return;
+api('POST','/api/plan/restore',{id:Number(id)}).then(function(d){
+if(!d.ok){ document.getElementById('verMsg').textContent = d.error || '還原失敗'; return;}
+planData = d; renderPlan(); verDlg.close(); toast('planToast','已還原');
+});
+});
+document.getElementById('verClose').addEventListener('click', function(){ verDlg.close();});
+
 // 看行程頁時，每 15 秒更新一次別人的編輯和票數；Sheet 目錄每 5 分鐘更新一次
 setInterval(function(){ if(curView === 'plan' && !dragId){ loadPlan(); loadTotals(false);} }, 15000);
 setInterval(function(){ if(me && !document.hidden) loadCatalog(); }, 300000);
