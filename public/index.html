@@ -1704,10 +1704,20 @@ var target = col.getAttribute('data-drop');
 var day = target === 'pool'? null: Number(target);
 var pl = placeLike(id);
 if(!day && pl && pl.isStop){ renderPlan(); return;}   // 自訂地點不拖進候選池（會被刪掉），要刪請用下拉選單
+// 放在哪個位置由「放開時的游標高度」決定：卡片中線以上的有幾張，就插在第幾個。
+// 放在自己身上、交通列上、卡片之間的空隙、欄位空白處都一樣算，不會再一律跑到最下面。
 var index;
-var overCard = e.target.closest('.pcard[data-pid]');
-if(day && overCard && overCard.getAttribute('data-pid') !== id){
-index = dayList(day).map(function(x){ return x.placeId;}).filter(function(x){ return x !== id;}).indexOf(overCard.getAttribute('data-pid'));
+if(day){
+var order = dayList(day).filter(function(x){ return placeLike(x.placeId);}).map(function(x){ return x.placeId;});
+var cards = col.querySelectorAll('.pcard[data-pid]'), before = 0;
+for(var i=0;i<cards.length;i++){
+if(cards[i].getAttribute('data-pid') === id) continue;
+var r = cards[i].getBoundingClientRect();
+if(e.clientY > r.top + r.height / 2) before++;
+}
+index = before;
+var cur = order.indexOf(id);
+if(cur === index){ renderPlan(); return;}   // 原地放開：什麼都不改
 }
 planMove(id, day, index);
 });
