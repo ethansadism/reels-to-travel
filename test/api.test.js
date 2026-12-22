@@ -8,11 +8,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { createHash } = require('node:crypto');
+const http = require('node:http');
 
 const PORT = 3900 + (process.pid % 500);
 const BASE = 'http://127.0.0.1:' + PORT;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtt-'));
-let server;
+let server, mock;
+const mockCalls = { geocode: [], route: 0 };
 
 async function call(method, url, { cookie, token, body, headers = {} } = {}) {
   const h = { ...headers };
@@ -25,7 +27,22 @@ async function call(method, url, { cookie, token, body, headers = {} } = {}) {
 const sql = (q, ...a) => { const db = new DatabaseSync(path.join(dir, 'app.db')); db.exec('PRAGMA busy_timeout = 3000'); db.prepare(q).run(...a); db.close(); };
 
 test.before(async () => {
-  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DATA_DIR: dir, ADMIN_USERS: 'boss', NODE_NO_WARNINGS: '1' }, stdio: 'ignore' });
+  // 假的地址查詢與路線服務（路程估算用）：店3 查不到，其餘固定座標，路線固定 5 公里 / 10 分鐘
+  mock = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x');
+    res.setHeader('content-type', 'application/json');
+    if (u.pathname === '/search') {
+      const q = u.searchParams.get('q');
+      mockCalls.geocode.push(q);
+      res.end(JSON.stringify(q.includes('店3') ? [] : [{ lat: q.includes('店2') ? '22.99' : '22.97', lon: '120.20' }]));
+    } else if (u.pathname.startsWith('/route/v1/driving/')) {
+      mockCalls.route++;
+      res.end(JSON.stringify({ code: 'Ok', routes: [{ distance: 5000, duration: 600 }] }));
+    } else { res.statusCode = 404; res.end('{}'); }
+  });
+  await new Promise(r => mock.listen(0, '127.0.0.1', r));
+  const mockUrl = 'http://127.0.0.1:' + mock.address().port;
+  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DATA_DIR: dir, ADMIN_USERS: 'boss', NODE_NO_WARNINGS: '1', GEOCODE_URL: mockUrl, ROUTE_URL: mockUrl, GEO_GAP_MS: '0' }, stdio: ['ignore', 'ignore', 'inherit'] });
   for (let i = 0; i < 100; i++) {
     try { await call('GET', '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); }
   }
@@ -34,7 +51,7 @@ test.before(async () => {
   sql("INSERT INTO pages (id, sheet_id, gid, title) VALUES (1, 1, 0, '台南')");
   for (const n of [1, 2, 3]) sql('INSERT INTO items (id, page_id, item_key, name) VALUES (?, 1, ?, ?)', n, 'k' + n, '店' + n);
 });
-test.after(() => { server.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
+test.after(() => { server.kill(); mock.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test('AI 金鑰與行程版本', async t => {
   const reg = async name => (await call('POST', '/api/register', { body: { username: name, password: 'pass1234' } })).cookie;
@@ -172,5 +189,163 @@ test('沒登入看不到票數和行程，網頁有安全標頭', async t => {
     assert.equal(api.headers.get('x-content-type-options'), 'nosniff');
     assert.match(api.headers.get('strict-transport-security'), /^max-age=\d+$/);
     assert.doesNotMatch(api.headers.get('strict-transport-security'), /includeSubDomains/);
+  });
+});
+
+test('行程時間軸：時間、memo、交通、自訂起訖點', async t => {
+  const login = async (name, pw = 'pass1234') => (await call('POST', '/api/login', { body: { username: name, password: pw } })).cookie;
+  const boss = await login('boss');
+  await call('POST', '/api/admin/api-access', { cookie: boss, body: { enabled: true } });
+  const token = (await call('POST', '/api/tokens', { cookie: boss, body: { name: 'planner', password: 'pass1234' } })).token;
+  const ctx = () => call('GET', '/api/plan/context', { token });
+  const put = async (body, extra = {}) => call('PUT', '/api/plan', { token, body: { rev: (await ctx()).rev, ...body }, ...extra });
+  const post = (url, body) => call('POST', '/api/plan/' + url, { cookie: boss, body });
+  const stops = [{ id: 'c_hsr', name: '台南高鐵站', address: '台南市歸仁區高鐵三路', kind: 'transit' }, { id: 'c_hotel', name: '旅館', kind: 'lodging' }];
+
+  await t.test('agent 整份寫入：stops、start/stay/memo、leg、日期、預設交通', async () => {
+    const days = [[
+      { id: 'c_hsr', start: '11:40', stay: 10, memo: '搭沙崙線', leg: { mode: 'taxi', minutes: 20, km: 9.5, note: '約略' } },
+      { id: 'i1', memo: '先排隊', leg: { mode: 'scooter', minutes: 8, km: 2 } },
+      { id: 'c_hotel', stay: 15 },
+    ], ['i2']];
+    const dry = await put({ days, stops, startDate: '2027-01-16', defaultMode: 'scooter', dryRun: true });
+    assert.equal(dry.status, 200);
+    assert.deepEqual(dry.diff.stops.added, ['c_hotel', 'c_hsr']);
+    assert.ok(dry.diff.edited.some(e => e.id === 'c_hsr' && e.fields.includes('memo')));
+    assert.equal(dry.diff.legs.added.length, 2);
+    assert.equal((await ctx()).stops.length, 0, 'dryRun 不寫入');
+    const r = await put({ days, stops, startDate: '2027-01-16', defaultMode: 'scooter' });
+    assert.equal(r.status, 200);
+    const c = await ctx();
+    assert.equal(c.startDate, '2027-01-16');
+    assert.equal(c.schedule[0].weekday, '六');
+    assert.equal(c.schedule[1].weekday, '日');
+    assert.equal(c.schedule[1].date, '2027-01-17');
+    const [a, b, h] = c.schedule[0].items;
+    assert.deepEqual([a.id, a.start, a.stay, a.memo, a.leg.mode, a.leg.minutes, a.leg.km, a.leg.source], ['c_hsr', '11:40', 10, '搭沙崙線', 'taxi', 20, 9.5, 'agent']);
+    assert.deepEqual([b.id, b.leg.minutes, b.start, b.memo], ['i1', 8, null, '先排隊']);
+    assert.equal(h.leg, undefined);
+    assert.equal(c.days[0].length, 3);
+    // 同樣的內容再送一次：沒有變更、不產生新版本
+    const rev = (await ctx()).rev;
+    const same = await put({ days, stops, dryRun: true });
+    assert.deepEqual([same.diff.edited, same.diff.legs.added, same.diff.legs.changed, same.diff.moved], [[], [], [], []]);
+    assert.equal((await ctx()).rev, rev);
+  });
+
+  await t.test('只送 id 字串＝只排順序，時間、memo、交通沿用', async () => {
+    const r = await put({ days: [['c_hsr', 'i1', 'c_hotel'], ['i2']] });
+    assert.equal(r.status, 200);
+    const [a, b] = (await ctx()).schedule[0].items;
+    assert.equal(a.memo, '搭沙崙線');
+    assert.equal(b.leg.minutes, 8);
+    // 物件裡只寫要改的欄位；null 清掉
+    await put({ days: [[{ id: 'c_hsr', start: null }, { id: 'i1', leg: { minutes: 12 } }, 'c_hotel'], ['i2']] });
+    const c = await ctx();
+    assert.equal(c.schedule[0].items[0].start, null);
+    assert.equal(c.schedule[0].items[0].memo, '搭沙崙線');
+    assert.deepEqual([c.schedule[0].items[1].leg.mode, c.schedule[0].items[1].leg.minutes], ['scooter', 12]);
+  });
+
+  await t.test('格式不對一律 400，不會寫入', async () => {
+    const bad = async (days, extra = {}) => assert.equal((await put({ days, stops, ...extra })).status, 400, JSON.stringify(days) + JSON.stringify(extra));
+    await bad([[{ id: 'i1', start: '9:30' }]]);
+    await bad([[{ id: 'i1', start: '25:00' }]]);
+    await bad([[{ id: 'i1', stay: -5 }]]);
+    await bad([[{ id: 'i1', stay: 1.5 }]]);
+    await bad([[{ id: 'i1', memo: 'x'.repeat(501) }]]);
+    await bad([[{ id: 'i1', memo: 5 }]]);
+    await bad([[{ id: 'i1', leg: { mode: 'rocket', minutes: 5 } }, 'i2']]);
+    await bad([[{ id: 'i1', leg: { mode: 'taxi' } }, 'i2']]);
+    await bad([[{ id: 'i1', leg: { mode: 'taxi', minutes: 5000 } }, 'i2']]);
+    await bad([[{ id: 'i1', leg: 'taxi' }, 'i2']]);
+    await bad([['c_nowhere']]);
+    await bad([[{ nope: 1 }]]);
+    await bad([['i1']], { startDate: '2027-02-30' });
+    await bad([['i1']], { defaultMode: 'rocket' });
+    await bad([['i1']], { stops: [{ id: 'hotel', name: 'x' }] });
+    await bad([['i1']], { stops: [{ id: 'c_x', name: '' }] });
+    await bad([['i1']], { stops: [{ id: 'c_x', name: 'x', kind: 'zzz' }] });
+    // 最後一站的 leg 只給警告
+    const w = await put({ days: [['c_hsr', 'i1', { id: 'c_hotel', leg: { mode: 'walk', minutes: 3 } }], ['i2']], dryRun: true });
+    assert.equal(w.status, 200);
+    assert.equal(w.warnings.length, 1);
+  });
+
+  await t.test('網頁小動作：note、leg、stop、settings', async () => {
+    assert.equal((await post('note', { placeId: 'i3', memo: 'x' })).status, 400, '沒排進行程的不能寫 memo');
+    assert.equal((await post('note', { placeId: 'i1', start: '9:5' })).status, 400);
+    let r = await post('note', { placeId: 'i1', start: '12:30', stay: 45 });
+    assert.deepEqual(r.items.filter(i => i.placeId === 'i1').map(i => [i.start, i.stay, i.memo]), [['12:30', 45, '先排隊']]);
+    r = await post('note', { placeId: 'i1', memo: '' });
+    assert.equal(r.items.find(i => i.placeId === 'i1').memo, '');
+    assert.equal((await post('leg', { from: 'c_hsr', to: 'c_hotel', mode: 'walk', minutes: 3 })).status, 400, '不相鄰');
+    r = await post('leg', { from: 'i1', to: 'c_hotel', mode: 'walk', minutes: 6, km: 0.4, note: '走路' });
+    assert.deepEqual(r.legs.find(l => l.from === 'i1'), { from: 'i1', to: 'c_hotel', mode: 'walk', minutes: 6, meters: 400, note: '走路', source: 'manual' });
+    r = await post('leg', { from: 'i1', to: 'c_hotel', remove: true });
+    assert.equal(r.legs.some(l => l.from === 'i1'), false);
+    // 新增、改名、拿掉自訂地點
+    r = await post('stop', { name: '火車站', kind: 'transit', day: 2 });
+    const sid = r.stops.find(s => s.name === '火車站').id;
+    assert.match(sid, /^c_[0-9a-f]{8}$/);
+    assert.deepEqual(r.items.filter(i => i.day === 2).map(i => i.placeId), ['i2', sid]);
+    assert.equal((await post('stop', { id: sid, name: '台南火車站', address: '中西區北門路' })).stops.find(s => s.id === sid).name, '台南火車站');
+    assert.equal((await post('stop', { name: 'x' })).status, 400);
+    assert.equal((await post('stop', { id: 'c_zzz', name: 'x' })).status, 404);
+    r = await post('move', { placeId: sid, day: null });
+    assert.equal(r.stops.some(s => s.id === sid), false, '拿出行程就刪掉');
+    r = await post('settings', { startDate: '2027-02-01', defaultMode: 'taxi' });
+    assert.deepEqual([r.startDate, r.defaultMode], ['2027-02-01', 'taxi']);
+    assert.equal((await post('settings', { startDate: 'abc' })).status, 400);
+    r = await post('settings', { startDate: '2027-01-16', defaultMode: 'scooter' });
+    assert.equal((await ctx()).schedule[0].weekday, '六');
+  });
+
+  await t.test('版本：新舊格式都能列出、還原；memo 與交通跟著還原', async () => {
+    await post('note', { placeId: 'i1', memo: '版本一的 memo' });
+    await post('leg', { from: 'c_hsr', to: 'i1', mode: 'taxi', minutes: 22 });
+    await post('versions', { label: '存檔 A' });
+    const named = (await call('GET', '/api/plan/versions', { cookie: boss })).versions.find(v => v.label === '存檔 A');
+    assert.deepEqual(named.days[0], ['c_hsr', 'i1', 'c_hotel']);
+    assert.equal(named.stopNames.c_hsr, '台南高鐵站');
+    assert.equal(named.memos, 2);
+    // 改掉，再還原
+    await post('note', { placeId: 'i1', memo: '改過了' });
+    await post('leg', { from: 'c_hsr', to: 'i1', mode: 'walk', minutes: 99 });
+    await post('move', { placeId: 'c_hotel', day: null });
+    let r = await post('restore', { id: named.id });
+    assert.equal(r.items.find(i => i.placeId === 'i1').memo, '版本一的 memo');
+    assert.deepEqual(r.legs.find(l => l.from === 'c_hsr'), { from: 'c_hsr', to: 'i1', mode: 'taxi', minutes: 22, meters: 9500, note: '約略', source: 'manual' });
+    assert.ok(r.stops.some(s => s.id === 'c_hotel'), '被刪掉的自訂地點跟著還原');
+    // 舊格式（PR 13 的版本，只有順序）：能列出，還原只換順序，不動 memo
+    sql("INSERT INTO plan_versions (saved_at, kind, label, data) VALUES (?, 'named', '舊格式', ?)", Date.now(), JSON.stringify([['i1', 'i2'], [], []]));
+    const old = (await call('GET', '/api/plan/versions', { cookie: boss })).versions.find(v => v.label === '舊格式');
+    assert.deepEqual(old.days, [['i1', 'i2'], [], []]);
+    assert.equal(old.memos, 0);
+    r = await post('restore', { id: old.id });
+    assert.deepEqual(r.items.map(i => i.placeId), ['i1', 'i2']);
+    assert.equal(r.items.find(i => i.placeId === 'i1').memo, '版本一的 memo');
+    assert.equal(r.stops.length, 0);
+  });
+
+  await t.test('路程估算：只在按下去時查，結果標示估算、查不到就拒絕', async () => {
+    await put({ days: [['i1', 'i2', 'i3'], []] });
+    mockCalls.geocode.length = 0;
+    let r = await post('estimate', { from: 'i1', to: 'i2' });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.legs.find(l => l.from === 'i1'), { from: 'i1', to: 'i2', mode: 'scooter', minutes: 11, meters: 5000, note: '估算：地圖汽車路線，機車視同', source: 'estimate' });
+    assert.equal(mockCalls.route, 1);
+    const n = mockCalls.geocode.length;
+    await post('estimate', { from: 'i1', to: 'i2', mode: 'taxi' });
+    assert.equal(mockCalls.geocode.length, n, '座標有快取，不重查');
+    r = await post('estimate', { from: 'i2', to: 'i3' });
+    assert.equal(r.status, 422);
+    assert.match(r.error, /店3/);
+    r = await post('estimate', { from: 'i1', to: 'i2', mode: 'hsr' });
+    assert.equal(r.status, 422);
+    assert.equal((await post('estimate', { from: 'i1', to: 'i3' })).status, 400, '不相鄰');
+    // 金鑰不能打這些路由
+    assert.equal((await call('POST', '/api/plan/estimate', { token, body: { from: 'i1', to: 'i2' } })).status, 403);
+    assert.equal((await call('POST', '/api/plan/note', { token, body: { placeId: 'i1', memo: 'x' } })).status, 403);
   });
 });
