@@ -97,7 +97,7 @@ INVITE_CODE=abc ADMIN_USERS=ethan node server.js   # 需要 Node 22.13 以上
 | POST | `/api/plan/move` | 登入者：`{placeId, day (null=候選池), index?}` |
 | POST | `/api/plan/note` | 登入者：`{placeId, start?, stay?, memo?}`（沒寫的不動，null 清掉） |
 | POST | `/api/plan/leg` | 登入者：`{from, to, mode, minutes, km, note}` 或 `{from, to, remove: true}`，兩站要相鄰 |
-| POST | `/api/plan/estimate` | 登入者：`{from, to, mode?}` 估算兩站交通（呼叫 OSM 地址查詢與 OSRM 路線，標「估算」）；AI 金鑰不能用 |
+| POST | `/api/plan/estimate` | 登入者：`{from, to, mode?}` 估算兩站交通（呼叫 OSM 地址查詢與 Valhalla 路線（機車模式；OSRM 備援），標「估算」）；AI 金鑰不能用 |
 | POST | `/api/plan/stop` | 登入者：新增（`{name, address?, kind, day}`）或修改（帶 `id`）自訂地點 |
 | POST | `/api/plan/settings` | 登入者：`{startDate?, defaultMode?}` |
 | POST | `/api/plan/days` | 登入者：`{days}` 設定天數（1–14） |
