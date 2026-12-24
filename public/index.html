@@ -274,15 +274,21 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .tl-gap{margin-top:6px;font-size:.78rem;color:var(--ink2)}
 .memo{display:block;width:100%;min-height:2.4rem;margin-top:8px;padding:6px 10px;border:1px solid transparent;border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;font-size:.86rem;line-height:1.5;resize:vertical;field-sizing:content;max-height:14rem}
 .memotxt{margin:8px 0 0;padding:6px 10px;border-left:3px solid var(--line);font-size:.86rem;white-space:pre-wrap;overflow-wrap:anywhere}
-.pctl.timing{gap:10px}
-.pctl.timing label{display:flex;gap:4px;align-items:center;font-size:.82rem;color:var(--ink2)}
+.pctl.timing{gap:6px 10px;flex-wrap:wrap}
+.pctl.timing label{display:flex;gap:4px;align-items:center;font-size:.82rem;color:var(--ink2);white-space:nowrap}
 .pctl.timing input{min-height:2.25rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface2);color:var(--ink);font:inherit;font-size:.85rem;padding:0 6px}
 .pctl.timing input[type=number]{width:4.2rem}
 .col.day .pcard,.col.pool .pcard{border-color:transparent}
 .adjust{margin-top:6px}
-.adjust summary{cursor:pointer;font-size:.8rem;color:var(--ink2);min-height:2rem;display:flex;align-items:center}
-.adjust[open] summary{margin-bottom:2px}
-.pctl.timing{flex-wrap:nowrap}
+.adjust[hidden]{display:none}
+.phead{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+.phead b{flex:1;min-width:0}
+.adjbtn{flex:none;display:grid;place-items:center;width:2.25rem;height:2.25rem;margin:-6px -8px 0 0;border:0;border-radius:999px;background:none;color:var(--ink2);cursor:pointer}
+.adjbtn:hover{background:var(--chip)}
+.adjbtn.on{background:var(--teal);color:var(--teal-ink)}
+.rmbtn{margin-left:auto;color:var(--bad-ink)}
+.daysel{display:none}
+@media (max-width:720px),(hover:none),(pointer:coarse){.daysel{display:block}.rmbtn{margin-left:0}}
 .daybtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .dropzone{border:1.5px dashed var(--line);border-radius:var(--r-sm);padding:18px 12px;text-align:center;color:var(--ink2);font-size:.85rem}
 
@@ -1430,6 +1436,7 @@ var dragId = null, planBusy = false, renderPending = false, adjOpen = {};
 var MODES = {scooter:'機車', walk:'步行', taxi:'計程車', car:'汽車', bike:'腳踏車', bus:'公車', train:'火車', hsr:'高鐵', other:'其他'};
 var MODE_ICON = {scooter:'🛵', walk:'🚶', taxi:'🚕', car:'🚗', bike:'🚲', bus:'🚌', train:'🚆', hsr:'🚄', other:'➜'};
 var STOP_KINDS = {transit:'車站／機場', lodging:'住宿', other:'其他'};
+var ADJ_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
 var STOP_ICON = {transit:'🚉', lodging:'🏨', other:'📍'};
 var DIR_MODE = {scooter:'two-wheeler', walk:'walking', bike:'bicycling', bus:'transit', train:'transit', hsr:'transit', taxi:'driving', car:'driving', other:'driving'};
 function planPageOn(id){ return !planPageSel || planPageSel.indexOf(id) !== -1;}
@@ -1547,20 +1554,23 @@ function dayItemHtml(it, idx, len, c){
 var id = it.placeId, pl = placeLike(id);
 var canEdit = !!(me && me.perms && me.perms.editPlan);
 var warn = '';
-if(c.late) warn += '<div class="tl-warn">⚠ 前一站結束＋路程要到 ' + fmtHM(c.t + c.late) + '，比這站的 ' + fmtHM(c.t) + ' 晚 ' + c.late + ' 分</div>';
+if(c.late) warn += '<div class="tl-warn">⚠ 前站+路程可能遲到 ' + c.late + ' 分鐘</div>';
 else if(c.wait >= 15) warn += '<div class="tl-gap">中間有 ' + fmtMin(c.wait) + '空檔</div>';
-var head = '<b>' + (pl.isStop? (STOP_ICON[pl.kind] || '📍') + ' ': '') + esc(pl.name) + '</b>' + (pl.isStop? '<span class="stopkind">' + esc(STOP_KINDS[pl.kind] || '') + '</span>': voteLine(id));
+var open = !!adjOpen[id];
+var adjBtn = canEdit? '<button type="button" class="adjbtn' + (open? ' on': '') + '" data-adjtoggle="' + esc(id) + '" aria-expanded="' + open + '" aria-label="調整時間與順序" title="調整時間與順序">' + ADJ_SVG + '</button>': '';
+var head = '<div class="phead"><b>' + (pl.isStop? (STOP_ICON[pl.kind] || '📍') + ' ': '') + esc(pl.name) + '</b>' + adjBtn + '</div>' + (pl.isStop? '<span class="stopkind">' + esc(STOP_KINDS[pl.kind] || '') + '</span>': voteLine(id));
 var memo = canEdit
 ? '<textarea class="memo" data-memo="' + esc(id) + '" rows="1" maxlength="500" placeholder="memo：為什麼排在這個時間、營業時間、注意事項" aria-label="memo：' + esc(pl.name) + '">' + esc(it.memo || '') + '</textarea>'
 : (it.memo? '<p class="memotxt">' + esc(it.memo) + '</p>': '');
 var ctl = canEdit
-? '<details class="adjust" data-adj="' + esc(id) + '"' + (adjOpen[id]? ' open': '') + '><summary>調整時間與順序</summary>' +
+? '<div class="adjust" data-adj="' + esc(id) + '"' + (open? '': ' hidden') + '>' +
 '<div class="pctl timing"><label>開始 <input type="time" data-start="' + esc(id) + '" value="' + esc(it.start || '') + '"></label>' +
 '<label>停留 <input type="number" inputmode="numeric" min="0" max="1440" step="5" data-stay="' + esc(id) + '" value="' + (it.stay == null? '': it.stay) + '" placeholder="' + defaultStay(id) + '"> 分</label></div>' +
-'<div class="pctl"><select data-moveto="' + esc(id) + '" aria-label="排到哪一天">' + dayOptions(it.day, !!pl.isStop) + '</select>' +
-'<button type="button" class="mini" data-up="' + esc(id) + '" aria-label="往前"' + (idx===0? ' disabled': '') + '>↑</button>' +
+'<div class="pctl"><button type="button" class="mini" data-up="' + esc(id) + '" aria-label="往前"' + (idx===0? ' disabled': '') + '>↑</button>' +
 '<button type="button" class="mini" data-down="' + esc(id) + '" aria-label="往後"' + (idx===len-1? ' disabled': '') + '>↓</button>' +
-(pl.isStop? '<button type="button" class="mini" data-stopedit="' + esc(id) + '" aria-label="修改名稱地址">✎</button>': '') + '</div></details>'
+(pl.isStop? '<button type="button" class="mini" data-stopedit="' + esc(id) + '" aria-label="修改名稱地址">✎</button>': '') +
+'<select class="daysel" data-moveto="' + esc(id) + '" aria-label="排到哪一天">' + dayOptions(it.day, !!pl.isStop) + '</select>' +
+'<button type="button" class="mini rmbtn" data-remove="' + esc(id) + '">移除</button></div></div>'
 : '';
 return '<div class="tl-item"><div class="tl-time">' + timeHtml(c) + '</div>' +
 '<div class="pcard' + (pl.isStop? ' stopcard': '') + '" data-pid="' + esc(id) + '"' + (canEdit? ' draggable="true"': '') + '>' +
@@ -1640,10 +1650,6 @@ board.innerHTML = html;
 document.getElementById('poolN').textContent = pool.length || '';
 }
 var boardEl = document.getElementById('board');
-boardEl.addEventListener('toggle', function(e){
-var id = e.target.getAttribute && e.target.getAttribute('data-adj');
-if(id){ if(e.target.open) adjOpen[id] = true; else delete adjOpen[id];}
-}, true);
 boardEl.addEventListener('focusout', function(){
 if(!renderPending) return;
 setTimeout(function(){ if(renderPending && !fieldFocused()) renderPlan();}, 0);
@@ -1665,7 +1671,16 @@ boardEl.addEventListener('click', function(e){
 var b = e.target.closest && e.target.closest('button,[data-up],[data-down]');
 if(!b) return;
 var a;
-if((a = b.getAttribute('data-up') || b.getAttribute('data-down'))){
+if((a = b.getAttribute('data-adjtoggle'))){
+var panel = b.closest('.pcard').querySelector('.adjust');
+var on = !!panel.hidden;
+panel.hidden = !on; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on);
+if(on) adjOpen[a] = true; else delete adjOpen[a];
+}else if((a = b.getAttribute('data-remove'))){
+var rp = placeLike(a);
+if(rp && rp.isStop && !window.confirm('把這個自訂地點從行程拿掉？（它的 memo 和交通會一起刪掉，可以從版本紀錄還原）')) return;
+planMove(a, null);
+}else if((a = b.getAttribute('data-up') || b.getAttribute('data-down'))){
 var it = planData.items.filter(function(x){ return x.placeId === a;})[0];
 if(!it) return;
 var idx = dayList(it.day).map(function(x){ return x.placeId;}).indexOf(a);
