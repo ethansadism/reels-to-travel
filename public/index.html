@@ -1585,7 +1585,9 @@ function timeHtml(c){
 // 停留時間：沒填的候選地點用預設值，加「約」跟自己填的分開
 var stay = c.stay? '<span class="t3">停' + (c.stayDefault? '約': '') + ' ' + c.stay + ' 分</span>': '';
 if(c.t == null) return '<span class="tl-none" title="填開始時間，或在前一站填交通，這裡就會推算出時間">—</span>' + stay;
-return '<span class="t1' + (c.fixed? ' fixed': '') + '">' + (c.fixed? '': '約 ') + fmtHM(c.t) + '</span>' + (c.stay? '<span class="t2">到 ' + (c.guess? '約 ': '') + fmtHM(c.end) + '</span>': '') + stay;
+// 時間軸很窄：跨日時「隔天」另起一行；推算的「約」只寫在開始時間
+function hm(m){ return fmtHM(m).replace('隔天 ', '隔天<br>');}
+return '<span class="t1' + (c.fixed? ' fixed': '') + '">' + (c.fixed? '': '約 ') + hm(c.t) + '</span>' + (c.stay? '<span class="t2">到 ' + hm(c.end) + '</span>': '') + stay;
 }
 // 時間軸上的一站
 function dayItemHtml(it, idx, len, c){
