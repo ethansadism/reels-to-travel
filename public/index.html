@@ -285,6 +285,7 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .col.day .pcard,.col.pool .pcard{border-color:transparent}
 .adjust{margin-top:6px}
 .adjust[hidden]{display:none}
+.ptinfo{font-size:.78rem;color:var(--ink2);margin:4px 0}
 .phead{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .phead b{flex:1;min-width:0}
 .adjbtn{flex:none;display:grid;place-items:center;width:2.25rem;height:2.25rem;margin:-6px -8px 0 0;border:0;border-radius:999px;background:none;color:var(--ink2);cursor:pointer}
@@ -1187,19 +1188,20 @@ return [
 token? '金鑰：' + token + '（Bearer 金鑰，只能用在上面這個網站）': '金鑰：我會另外提供，或已存在你的秘密設定／環境變數。請當成 Bearer 金鑰使用。',
 '',
 '【做法】',
-'1. 先讀資料：GET ' + o + '/api/plan/context，標頭 Authorization: Bearer <金鑰>。回傳 rev（版本號）、startDate（第 1 天的日期）、defaultMode（預設交通方式）、days（目前每天的地點 id）、schedule（每天的完整內容：每站的 id、名稱、start、stay、memo、leg，以及該天的日期與星期）、stops（自訂地點）、places（候選地點：id、名稱、地址、摘要、標籤、票數）。',
+'1. 先讀資料：GET ' + o + '/api/plan/context，標頭 Authorization: Bearer <金鑰>。回傳 rev（版本號）、startDate（第 1 天的日期）、defaultMode（預設交通方式）、days（目前每天的地點 id）、schedule（每天的完整內容：每站的 id、名稱、start、stay、memo、leg，以及該天的日期與星期）、stops（自訂地點）、places（候選地點：id、名稱、地址、摘要、標籤、票數、mapUrl 地圖搜尋連結）。',
 '2. 先確認條件：日期、交通方式、住宿、到達與離開的時間，我沒說的先問我，不要自己假設。再依每個點適合的時段、營業時間與公休日（用 schedule 裡的日期和星期）、用餐間隔排出行程。票數高的優先；我沒說一定要排的地點可以不排。',
 '3. 先試寫：PUT ' + o + '/api/plan，標頭加 Authorization 與 Content-Type: application/json，內容例如：',
 '{"rev": 剛讀到的 rev, "dryRun": true, "startDate": "2027-01-16", "defaultMode": "scooter",',
-' "stops": [{"id": "c_hsr", "name": "台南高鐵站", "address": "台南市歸仁區高鐵三路100號", "kind": "transit"}],',
-' "days": [[{"id": "c_hsr", "start": "11:40", "stay": 10, "memo": "…", "leg": {"mode": "scooter", "minutes": 20, "km": 9.5, "note": "估"}}, {"id": "i3", "memo": "為什麼排這個時間、營業時間、注意事項"}], ["i5"]]}',
+' "stops": [{"id": "c_hsr", "name": "台南高鐵站", "address": "台南市歸仁區高鐵三路100號", "kind": "transit", "lat": 查到的緯度, "lng": 查到的經度}],',
+' "days": [[{"id": "c_hsr", "start": "11:40", "stay": 10, "memo": "…", "leg": {"mode": "scooter", "minutes": 20, "km": 9.5, "note": "估"}}, {"id": "i3", "lat": 查到的緯度, "lng": 查到的經度, "memo": "為什麼排這個時間、營業時間、注意事項"}], ["i5"]]}',
 'days 是整份行程：第 N 個陣列是第 N 天（1–14 天），陣列裡的順序就是走訪順序；沒列到的候選地點會回到候選池。每一站可以只寫 id 字串（只排順序，時間與 memo 沿用），也可以寫成物件，物件裡有寫的欄位才會改，null 是清掉：',
 '- start：固定的開始時間 "HH:MM"（24 小時制）。有營業時間、預約、班次才填；沒填，網站會用上一站結束時間＋路程推算。',
 '- stay：停留分鐘（候選地點沒填視為 60 分，起訖點和住宿視為 0）。',
 '- memo：最長 500 字。寫為什麼排在這個時間、營業時間與公休、要排隊或訂位等注意事項。',
 '- leg：從這一站到當天下一站的交通（當天最後一站不用寫）。mode 是 scooter、walk、taxi、car、bike、bus、train、hsr、other 其中之一，minutes 是分鐘，km 是公里，note 最長 60 字。數字如果是你估的，在 note 寫明「估」。',
+'- lat、lng：這個地點的地圖座標（十進位度數，例如 lat 22.9971、lng 120.2126，兩個要一起給）。網站要用它估算路程和開地圖導航，所以排進行程的每個點都請補上。座標必須是你實際在地圖資料查到的（Google 地圖、OpenStreetMap 或其他地圖服務，用 context 裡的名稱、地址或 mapUrl 去查），查不到就不要寫，網站會改用地址估算；絕對不要憑印象或猜測填。不確定是不是同一家店（同名、分店）時也先不要填，在 memo 提醒我。起訖點、住宿放在 stops 裡的 lat、lng 也可以。',
 '- stops：高鐵站、火車站、旅館等不在候選裡的點。id 要以 c_ 開頭（小寫英數、底線、減號），先寫進 stops，才能放進 days。沒被 days 用到的會被刪掉。',
-'回傳的 diff 是和現況的差異（順序、時間與 memo、交通、自訂地點）。',
+'回傳的 diff 是和現況的差異（順序、時間、memo、座標、交通、自訂地點）。',
 '4. 用白話把 diff 告訴我。我若說要先看，就等我同意；否則把 dryRun 拿掉再送一次正式寫入。每次寫入網站都會留版本，我可以在網頁上還原。',
 '5. 回 409 代表行程剛被別人改過：重新 GET context，用新的 rev 與內容再排一次，不要硬蓋。',
 '',
@@ -1565,8 +1567,13 @@ return '<div class="pcard" data-pid="' + esc(id) + '"' + (canEdit? ' draggable="
 '<small class="pplace">' + esc(pageName) + '</small>' + placeInfoHtml(pl) +
 (canEdit? '<div class="pctl"><select data-moveto="' + esc(id) + '" aria-label="排到哪一天">' + dayOptions(0, false) + '</select></div>': '') + '</div>';
 }
+// agent 查到並存下的座標（沒有就回 null）
+function ptOf(id){
+var it = planData.items.filter(function(x){ return x.placeId === id;})[0];
+return it && it.lat != null && it.lng != null? {lat: it.lat, lng: it.lng}: null;
+}
 function dirUrl(a, b, mode){
-function q(id){ var p = placeLike(id); return encodeURIComponent((p.name + ' ' + (p.address || '')).trim());}
+function q(id){ var pt = ptOf(id), p = placeLike(id); return pt? pt.lat + ',' + pt.lng: encodeURIComponent((p.name + ' ' + (p.address || '')).trim());}
 return 'https://www.google.com/maps/dir/?api=1&origin=' + q(a) + '&destination=' + q(b) + '&travelmode=' + (DIR_MODE[mode] || 'driving');
 }
 function timeHtml(c){
@@ -1590,6 +1597,7 @@ var ctl = canEdit
 ? '<div class="adjust" data-adj="' + esc(id) + '"' + (open? '': ' hidden') + '>' +
 '<div class="pctl timing"><label>開始 <input type="time" data-start="' + esc(id) + '" value="' + esc(it.start || '') + '"></label>' +
 '<label>停留 <input type="number" inputmode="numeric" min="0" max="1440" step="5" data-stay="' + esc(id) + '" value="' + (it.stay == null? '': it.stay) + '" placeholder="' + defaultStay(id) + '"> 分</label></div>' +
+'<div class="ptinfo">' + (it.lat != null && it.lng != null? '📍 已有地圖座標（' + it.lat.toFixed(4) + ', ' + it.lng.toFixed(4) + '），估算與查路線直接用它': '📍 沒有地圖座標，估算會用地址或店名查，可能查不到') + '</div>' +
 '<div class="pctl"><button type="button" class="mini" data-up="' + esc(id) + '" aria-label="往前"' + (idx===0? ' disabled': '') + '>↑</button>' +
 '<button type="button" class="mini" data-down="' + esc(id) + '" aria-label="往後"' + (idx===len-1? ' disabled': '') + '>↓</button>' +
 (pl.isStop? '<button type="button" class="mini" data-stopedit="' + esc(id) + '" aria-label="修改名稱地址">✎</button>': '') +
