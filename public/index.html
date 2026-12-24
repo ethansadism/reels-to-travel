@@ -4,8 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
-<link rel="icon" href="data:," />
-<title>台南旅遊規劃 — 一起投票選景點</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b4552d'/%3E%3Cpath fill='%23fffaf2' d='M16 4.5a9 9 0 0 0-9 9c0 6.6 9 14 9 14s9-7.4 9-14a9 9 0 0 0-9-9z'/%3E%3Cpath fill='%23b4552d' d='M13.2 9.3v8.4l7-4.2z'/%3E%3C/svg%3E" />
+<title>ReelsToTravel — 一起投票選景點</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -42,7 +42,9 @@ h1,h2,h3{text-wrap:balance}
 /* ---- top nav ---- */
 .nav{position:sticky;top:0;z-index:50;background:var(--hero);color:var(--hero-ink);border-bottom:1px solid rgba(255,255,255,.14)}
 .nav-in{display:grid;grid-template-columns:auto auto 1fr auto auto;grid-template-areas:"brand tabs . save acct";gap:4px 22px;align-items:center;padding-top:6px;padding-bottom:6px}
-.brand{grid-area:brand;font-family:var(--serif);font-weight:900;font-size:1.2rem;letter-spacing:.02em;white-space:nowrap}
+.logo{flex:none;width:28px;height:28px}
+.bname{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.brand{grid-area:brand;display:flex;align-items:center;gap:8px;min-width:0;font-family:var(--serif);font-weight:900;font-size:1.2rem;letter-spacing:.02em;white-space:nowrap}
 .navtabs{grid-area:tabs;display:flex;gap:2px}
 .navtab{background:none;border:0;border-bottom:3px solid transparent;color:inherit;opacity:.72;padding:4px 16px;font-size:1rem;font-weight:700;cursor:pointer;min-height:2.75rem;display:inline-flex;gap:6px;align-items:center}
 .navtab:hover{opacity:1}
@@ -334,9 +336,10 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 @media (max-width:720px){
 /* 第一列（站名、帳號）跟著捲走，只有分頁＋儲存那一列黏在上面 */
 .nav{top:-40px}
-.nav-in{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand acct" "tabs save";grid-template-rows:40px auto;gap:0 10px;padding-top:0;padding-bottom:4px}
+.nav-in{grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand brand acct" "tabs save save";grid-template-rows:40px auto;gap:0 6px;padding-top:0;padding-bottom:4px}
 .acct .linkbtn{min-height:2.25rem}
-.brand{font-size:1.1rem;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.brand{font-size:1.05rem;gap:6px}
+.logo{width:24px;height:24px}
 .acct{justify-self:end}
 .navtab{padding:4px 10px;white-space:nowrap}
 .savebox{gap:8px;justify-self:end}
@@ -346,10 +349,17 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 .savebox .btn,.nav .btn.ghost{padding:8px 9px;font-size:.88rem;white-space:nowrap}
 .btnn{margin-left:4px;padding:0 6px}
 .who{max-width:7em}
-@media (max-width:440px){ .who{display:none} } /* 窄手機：帳號列只留站名和功能連結，才不會疊在一起 */
+@media (max-width:440px){ .who{display:none} .navtab{padding:4px 7px} } /* 窄手機：帳號列只留站名和功能連結，才不會疊在一起 */
 .acct .linkbtn{white-space:nowrap;padding:0 4px;font-size:.9rem}
 .shown{display:none}
 .toolbar{position:static}
+/* 整頁不能左右滑：篩選鈕改換行、長標籤可斷行，超出的部分一律裁掉 */
+html,body{overflow-x:clip;overscroll-behavior-x:none}
+.filters{flex-wrap:wrap;overflow-x:visible}
+.badge{white-space:normal}
+/* 行程頁：左右滑一次換一天，自動對齊卡住 */
+.board{scroll-snap-type:x mandatory;gap:10px;overscroll-behavior-x:contain}
+.col,.col.day{flex:0 0 92%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always}
 }
 </style>
 </head>
@@ -358,7 +368,7 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 <nav class="nav" id="nav">
 <div class="wrap">
 <div class="nav-in">
-<span class="brand" id="brandName">旅遊規劃</span>
+<span class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#b4552d"/><path fill="#fffaf2" d="M16 4.5a9 9 0 0 0-9 9c0 6.6 9 14 9 14s9-7.4 9-14a9 9 0 0 0-9-9z"/><path fill="#b4552d" d="M13.2 9.3v8.4l7-4.2z"/></svg><span class="bname">ReelsToTravel</span></span>
 <div class="navtabs" role="tablist" aria-label="頁面">
 <button class="navtab" role="tab" id="tabVote" data-view="vote" aria-selected="true">投票</button>
 <button class="navtab" role="tab" id="tabPlan" data-view="plan" aria-selected="false">行程<span class="tabn" id="poolN"></span></button>
@@ -602,7 +612,6 @@ dialog.auth h3{font-family:var(--serif);margin:0 0 12px;font-size:1.3rem}
 </dialog>
 
 <script>
-var REGION = '台南';
 var PAGES = [], PLACES = {}, PLACE_PAGE = {};   // PAGES：Muse 匯入的各個投票頁（登入後才有）；PLACES：id → 地點
 var curPageId = '';
 var catalog = null;     // /api/catalog 的結果（要登入）
@@ -647,9 +656,6 @@ var serverCounts = {}; // placeId -> votes, from Apps Script
 var serverVoters = []; // [{nickname, placeIds}]
 var serverLoaded = false;
 var submitting = false;
-
-document.getElementById('brandName').textContent = REGION + '旅遊規劃';
-document.title = REGION + '旅遊規劃 — 一起投票選景點';
 
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 
