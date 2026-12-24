@@ -362,4 +362,57 @@ test('行程時間軸：時間、memo、交通、自訂起訖點', async t => {
     assert.equal((await call('POST', '/api/plan/estimate', { token, body: { from: 'i1', to: 'i2' } })).status, 403);
     assert.equal((await call('POST', '/api/plan/note', { token, body: { placeId: 'i1', memo: 'x' } })).status, 403);
   });
+
+  await t.test('agent 提供的座標：驗證、存取、清除、版本、估算直接用', async () => {
+    const putc = async body => call('PUT', '/api/plan', { cookie: boss, body: { rev: (await call('GET', '/api/plan', { cookie: boss })).rev, ...body } });
+    const ctxc = async () => (await call('GET', '/api/plan/context', { cookie: boss }));
+    const bad = async (e, re) => { const r = await putc({ days: [[e], []] }); assert.equal(r.status, 400, JSON.stringify(e)); assert.match(r.error, re); };
+    await bad({ id: 'i1', lat: 22.99 }, /一起給/);
+    await bad({ id: 'i1', lat: '22.99', lng: '120.2' }, /數字/);
+    await bad({ id: 'i1', lat: 0, lng: 0 }, /台灣範圍/);
+    await bad({ id: 'i1', lat: 120.2, lng: 22.99 }, /填反/);
+    await bad({ id: 'i1', lat: NaN, lng: 120 }, /數字|一起給/);
+    let r = await putc({ days: [[{ id: 'i1', lat: 22.99, lng: 120.2 }, { id: 'i2', lat: 22.98, lng: 120.21 }], []], dryRun: true });
+    assert.equal(r.status, 200);
+    assert.ok(r.diff.edited.some(e => e.id === 'i1' && e.fields.join() === 'lat,lng'));
+    r = await putc({ days: [[{ id: 'i1', lat: 22.99, lng: 120.2 }, { id: 'i2', lat: 22.98, lng: 120.21 }], []] });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.items.filter(i => i.lat != null).map(i => [i.placeId, i.lat, i.lng]), [['i1', 22.99, 120.2], ['i2', 22.98, 120.21]]);
+    let c = await ctxc();
+    assert.deepEqual([c.schedule[0].items[0].lat, c.schedule[0].items[0].lng], [22.99, 120.2]);
+    assert.ok(c.places[0].mapUrl.startsWith('https://www.google.com/maps/search/'));
+    // 只排順序時座標沿用
+    r = await putc({ days: [['i2', 'i1'], []] });
+    assert.equal(r.items.find(i => i.placeId === 'i1').lat, 22.99);
+    // 有座標就不查地址：店3 沒有任何地址查得到，給了座標就能估
+    mockCalls.geocode.length = 0; const routes = mockCalls.route;
+    r = await putc({ days: [['i1', 'i3'], []] });
+    assert.equal((await call('POST', '/api/plan/estimate', { cookie: boss, body: { from: 'i1', to: 'i3' } })).status, 422, '店3沒座標：查不到');
+    r = await putc({ days: [['i1', { id: 'i3', lat: 22.95, lng: 120.19 }], []] });
+    mockCalls.geocode.length = 0;
+    r = await call('POST', '/api/plan/estimate', { cookie: boss, body: { from: 'i1', to: 'i3' } });
+    assert.equal(r.status, 200);
+    assert.equal(mockCalls.geocode.length, 0, '兩邊都有座標：完全不查地址');
+    assert.equal(mockCalls.route, routes + 1);
+    assert.doesNotMatch(r.legs.find(l => l.from === 'i1').note, /路段/);
+    // 自訂地點：寫在 stops 裡；名稱或地址改了又沒給新座標，舊座標清掉
+    r = await putc({ days: [['i1', 'c_pt']], stops: [{ id: 'c_pt', name: '某旅館', address: '台南市中西區神農街73號', lat: 22.9969, lng: 120.1986 }] });
+    assert.equal(r.status, 200);
+    assert.equal((await ctxc()).stops.find(s => s.id === 'c_pt').lat, 22.9969);
+    r = await putc({ days: [['i1', 'c_pt']], stops: [{ id: 'c_pt', name: '某旅館', address: '台南市中西區神農街75號' }] });
+    assert.equal((await ctxc()).stops.find(s => s.id === 'c_pt').lat, null);
+    r = await putc({ days: [['i1', 'c_pt']], stops: [{ id: 'c_pt', name: '某旅館', lat: 22.9969, lng: 120.1986 }] });
+    r = await call('POST', '/api/plan/stop', { cookie: boss, body: { id: 'c_pt', name: '改名旅館' } });
+    assert.equal(r.items.find(i => i.placeId === 'c_pt').lat, null, '網頁改名也清座標');
+    // 清除：null 兩個一起
+    r = await putc({ days: [[{ id: 'i1', lat: null, lng: null }, 'c_pt']] });
+    assert.equal(r.items.find(i => i.placeId === 'i1').lat, null);
+    // 版本：座標跟著版本存、還原
+    r = await putc({ days: [[{ id: 'i1', lat: 22.99, lng: 120.2 }], []] });
+    const saved = await call('POST', '/api/plan/versions', { cookie: boss, body: { label: '有座標' } });
+    await putc({ days: [[{ id: 'i1', lat: null, lng: null }], []] });
+    const v = (await call('GET', '/api/plan/versions', { cookie: boss })).versions.find(x => x.label === '有座標');
+    r = await call('POST', '/api/plan/restore', { cookie: boss, body: { id: v.id } });
+    assert.equal(r.items.find(i => i.placeId === 'i1').lat, 22.99);
+  });
 });

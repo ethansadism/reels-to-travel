@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS plan_notes (
   start TEXT,                            -- 'HH:MM'，固定的開始時間；沒填就由上一站的結束時間＋路程推算
   stay INTEGER,                          -- 停留分鐘
   memo TEXT NOT NULL DEFAULT ''
+  -- lat REAL, lng REAL：agent 從地圖查到的座標（下面用 ALTER TABLE 補上，舊資料庫也一樣）
 );
 -- 相鄰兩站之間的交通（以「從哪到哪」記，重排後兩站又相鄰時資料還在）。source: manual | agent | estimate
 CREATE TABLE IF NOT EXISTS plan_legs (
@@ -152,6 +153,9 @@ if (!db.prepare('PRAGMA table_info(users)').all().some(c => c.name === 'api_enab
 }
 
 // 貼文標題（可選欄位）：同一支影片提到多個地點時，影片卡用它當標題
+if (!db.prepare('PRAGMA table_info(plan_notes)').all().some(c => c.name === 'lat')) {
+  db.exec('ALTER TABLE plan_notes ADD COLUMN lat REAL; ALTER TABLE plan_notes ADD COLUMN lng REAL');   // agent 查到的地圖座標
+}
 if (!db.prepare('PRAGMA table_info(items)').all().some(c => c.name === 'post_title')) {
   db.exec("ALTER TABLE items ADD COLUMN post_title TEXT NOT NULL DEFAULT ''");
 }
@@ -544,6 +548,7 @@ function catalog() {
 // ---------- 行程（所有登入者共同編輯）----------
 const MAX_DAYS = 14, MAX_PLAN_PLACES = 300, MAX_STOPS = 50;
 const VERSION_KEEP = 100, VERSION_KEEP_NAMED = 50, VERSION_MERGE_MS = 5 * 60e3;
+const GEO_LAT = [21.5, 26.5], GEO_LNG = [118, 122.5];   // 台灣（含離島）大致範圍，用來擋掉填反或亂填的座標
 const MEMO_MAX = 500, LEG_NOTE_MAX = 60, STOP_NAME_MAX = 40, STOP_ADDR_MAX = 100;
 const MODES = { scooter: '機車', walk: '步行', taxi: '計程車', car: '汽車', bike: '腳踏車', bus: '公車', train: '火車', hsr: '高鐵', other: '其他' };
 const STOP_KINDS = { transit: '車站／機場', lodging: '住宿', other: '其他' };
@@ -577,12 +582,13 @@ function planSnapshot() {
   const days = planLists();
   const inPlan = new Set(days.flat());
   const notes = {};
-  for (const r of db.prepare('SELECT place_id, start, stay, memo FROM plan_notes ORDER BY place_id').all()) {
+  for (const r of db.prepare('SELECT place_id, start, stay, memo, lat, lng FROM plan_notes ORDER BY place_id').all()) {
     if (!inPlan.has(r.place_id)) continue;
     const n = {};
     if (r.start) n.start = r.start;
     if (r.stay != null) n.stay = r.stay;
     if (r.memo) n.memo = r.memo;
+    if (r.lat != null && r.lng != null) { n.lat = r.lat; n.lng = r.lng; }
     if (Object.keys(n).length) notes[r.place_id] = n;
   }
   const rows = new Map(db.prepare('SELECT * FROM plan_legs').all().map(r => [r.from_id + '>' + r.to_id, r]));
@@ -618,11 +624,12 @@ function writeLists(userId, lists) {
 const upsertStop = s => db.prepare('INSERT INTO plan_stops (id, name, address, kind) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, address = excluded.address, kind = excluded.kind')
   .run(s.id, s.name, s.address || '', s.kind || 'other');
 function setNote(id, patch) {
-  const row = db.prepare('SELECT start, stay, memo FROM plan_notes WHERE place_id = ?').get(id) || { start: null, stay: null, memo: '' };
-  const n = { start: row.start, stay: row.stay, memo: row.memo, ...patch };
-  if (!n.start && n.stay == null && !n.memo) db.prepare('DELETE FROM plan_notes WHERE place_id = ?').run(id);
-  else db.prepare('INSERT INTO plan_notes (place_id, start, stay, memo) VALUES (?, ?, ?, ?) ON CONFLICT(place_id) DO UPDATE SET start = excluded.start, stay = excluded.stay, memo = excluded.memo')
-    .run(id, n.start || null, n.stay == null ? null : n.stay, n.memo || '');
+  const row = db.prepare('SELECT start, stay, memo, lat, lng FROM plan_notes WHERE place_id = ?').get(id) || { start: null, stay: null, memo: '', lat: null, lng: null };
+  const n = { start: row.start, stay: row.stay, memo: row.memo, lat: row.lat, lng: row.lng, ...patch };
+  const hasPt = n.lat != null && n.lng != null;
+  if (!n.start && n.stay == null && !n.memo && !hasPt) db.prepare('DELETE FROM plan_notes WHERE place_id = ?').run(id);
+  else db.prepare('INSERT INTO plan_notes (place_id, start, stay, memo, lat, lng) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(place_id) DO UPDATE SET start = excluded.start, stay = excluded.stay, memo = excluded.memo, lat = excluded.lat, lng = excluded.lng')
+    .run(id, n.start || null, n.stay == null ? null : n.stay, n.memo || '', hasPt ? n.lat : null, hasPt ? n.lng : null);
 }
 function setLeg(from, to, leg) {            // leg = null 就是刪除
   if (!leg) return void db.prepare('DELETE FROM plan_legs WHERE from_id = ? AND to_id = ?').run(from, to);
@@ -636,7 +643,7 @@ function writeSnapshot(userId, snap) {
   writeLists(userId, snap.days);
   if (snap.notes) for (const id of snap.days.flat()) {
     const n = snap.notes[id];
-    setNote(id, { start: n && n.start || null, stay: n && n.stay != null ? n.stay : null, memo: n && n.memo || '' });
+    setNote(id, { start: n && n.start || null, stay: n && n.stay != null ? n.stay : null, memo: n && n.memo || '', lat: n && n.lat != null ? n.lat : null, lng: n && n.lng != null ? n.lng : null });
   }
   if (snap.legs) {
     const want = new Map(snap.legs.map(l => [l.from + '>' + l.to, l]));
@@ -678,7 +685,7 @@ function setPlanMeta(startDate, defaultMode) {
   if (changed) bumpRev();
 }
 function planState() {
-  const items = db.prepare(`SELECT p.place_id AS placeId, p.day, p.pos, u.display_name AS updatedBy, n.start, n.stay, COALESCE(n.memo, '') AS memo
+  const items = db.prepare(`SELECT p.place_id AS placeId, p.day, p.pos, u.display_name AS updatedBy, n.start, n.stay, COALESCE(n.memo, '') AS memo, n.lat, n.lng
     FROM plan_items p LEFT JOIN users u ON u.id = p.updated_by LEFT JOIN plan_notes n ON n.place_id = p.place_id ORDER BY p.day, p.pos`).all();
   const snap = planSnapshot();
   return { days: planDays(), rev: planRev(), startDate: planStartDate(), defaultMode: planDefaultMode(), items, legs: snap.legs, stops: snap.stops };
@@ -708,6 +715,19 @@ function cleanNotePatch(p) {
     if (p.stay == null || p.stay === '') out.stay = null;
     else if (Number.isInteger(p.stay) && p.stay >= 0 && p.stay <= 1440) out.stay = p.stay;
     else return { error: 'stay（停留分鐘）要是 0–1440 的整數' };
+  }
+  if ('lat' in p || 'lng' in p) {
+    const empty = v => v == null || v === '';
+    if (empty(p.lat) && empty(p.lng)) { out.lat = null; out.lng = null; }
+    else {
+      const lat = p.lat, lng = p.lng;
+      if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) return { error: 'lat、lng 要一起給，而且都是十進位度數的數字（例如 lat 22.9971、lng 120.2126）；查不到就兩個都不要寫' };
+      if (lat < GEO_LAT[0] || lat > GEO_LAT[1] || lng < GEO_LNG[0] || lng > GEO_LNG[1]) {
+        const swapped = lng >= GEO_LAT[0] && lng <= GEO_LAT[1] && lat >= GEO_LNG[0] && lat <= GEO_LNG[1];
+        return { error: '座標不在台灣範圍內（lat ' + GEO_LAT[0] + '–' + GEO_LAT[1] + '、lng ' + GEO_LNG[0] + '–' + GEO_LNG[1] + '）' + (swapped ? '，lat 和 lng 是不是填反了？' : '') };
+      }
+      out.lat = Math.round(lat * 1e6) / 1e6; out.lng = Math.round(lng * 1e6) / 1e6;
+    }
   }
   if ('memo' in p) {
     const m = p.memo == null ? '' : typeof p.memo === 'string' ? p.memo.trim() : null;
@@ -766,14 +786,21 @@ function buildPlanInput(b, u) {
   const cur = planSnapshot();
   const warnings = [];
   // 自訂地點：沒寫在 stops 裡的沿用現有的；沒被 days 用到的會被刪掉
-  const stops = new Map(cur.stops.map(s => [s.id, s]));
+  const stops = new Map(cur.stops.map(s => [s.id, s])), stopPts = new Map();
   if (b.stops !== undefined) {
     if (!Array.isArray(b.stops) || b.stops.length > MAX_STOPS) return { error: 'stops 要是陣列，最多 ' + MAX_STOPS + ' 個' };
     for (const s of b.stops) {
       if (!s || typeof s !== 'object' || !STOP_ID.test(String(s.id))) return { error: 'stops[].id 要以 c_ 開頭（小寫英數、底線、減號，最長 32 字），例如 "c_hsr"' };
       const c = cleanStop(s, stops.get(s.id));
       if (c.error) return { error: s.id + '：' + c.error };
+      const was = stops.get(s.id);
       stops.set(s.id, c.stop);
+      if (was && (was.name !== c.stop.name || was.address !== c.stop.address) && !('lat' in s || 'lng' in s)) stopPts.set(s.id, { lat: null, lng: null });   // 名稱或地址改了，舊座標就不可信
+      if ('lat' in s || 'lng' in s) {
+        const g = cleanNotePatch({ lat: s.lat, lng: s.lng });
+        if (g.error) return { error: s.id + '：' + g.error };
+        stopPts.set(s.id, g.patch);
+      }
     }
   }
   const visible = visiblePlaceIds(), inPlan = new Set(cur.days.flat()), seen = new Set(), patches = new Map(), lists = [];
@@ -801,11 +828,13 @@ function buildPlanInput(b, u) {
   // 時間 / memo：以資料表為底（排出去又排回來的地點，memo 還在），再套上這次有寫的欄位
   const notes = {};
   for (const id of finalIds) {
-    const row = db.prepare('SELECT start, stay, memo FROM plan_notes WHERE place_id = ?').get(id);
+    const row = db.prepare('SELECT start, stay, memo, lat, lng FROM plan_notes WHERE place_id = ?').get(id);
     const n = {};
     if (row && row.start) n.start = row.start;
     if (row && row.stay != null) n.stay = row.stay;
     if (row && row.memo) n.memo = row.memo;
+    if (row && row.lat != null && row.lng != null) { n.lat = row.lat; n.lng = row.lng; }
+    for (const [k, v] of Object.entries(stopPts.get(id) || {})) { if (v === null) delete n[k]; else n[k] = v; }
     const p = patches.get(id);
     if (p) for (const [k, v] of Object.entries(p.note)) { if (v === null || v === '') delete n[k]; else n[k] = v; }
     if (Object.keys(n).length) notes[id] = n;
@@ -852,7 +881,7 @@ function planDiff(a, b) {
     added: [...B].filter(([id]) => !A.has(id)).map(([id, to]) => ({ id, ...to })),
     removed: [...A].filter(([id]) => !B.has(id)).map(([id, from]) => ({ id, ...from })),
     moved: [...B].filter(([id, to]) => A.has(id) && (A.get(id).day !== to.day || A.get(id).index !== to.index)).map(([id, to]) => ({ id, from: A.get(id), to })),
-    edited: [...B.keys()].map(id => ({ id, fields: ['start', 'stay', 'memo'].filter(k => (a.notes[id] || {})[k] !== (b.notes[id] || {})[k]) })).filter(e => e.fields.length),
+    edited: [...B.keys()].map(id => ({ id, fields: ['start', 'stay', 'memo', 'lat', 'lng'].filter(k => (a.notes[id] || {})[k] !== (b.notes[id] || {})[k]) })).filter(e => e.fields.length),
     legs: {
       added: [...lb.keys()].filter(k => !la.has(k)).map(pair),
       removed: [...la.keys()].filter(k => !lb.has(k)).map(pair),    // 也包含因為重排而不再相鄰的
@@ -861,11 +890,15 @@ function planDiff(a, b) {
     stops: { added: [...sb.keys()].filter(id => !sa.has(id)), removed: [...sa].filter(id => !sb.has(id)) },
   };
 }
+// 在 Google 地圖搜這個地點的連結（名稱＋地址），給 agent 或人去查位置
+function mapSearchUrl(name, address) {
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([name, address].filter(Boolean).join(' '));
+}
 // agent 排行程要用的全部資料，一次拿完。不含其他人的暱稱。
 function planContext() {
   const counts = tally().counts;
   const places = catalog().pages.flatMap(pg => pg.items.map(it => ({ id: it.id, name: it.name, address: it.address, summary: it.summary,
-    tags: it.tags, page: pg.title, votes: counts[it.id] || 0 })));
+    tags: it.tags, page: pg.title, votes: counts[it.id] || 0, mapUrl: mapSearchUrl(it.name, it.address) })));
   const snap = planSnapshot();
   const names = new Map(places.map(p => [p.id, p.name]));
   for (const s of snap.stops) names.set(s.id, s.name);
@@ -876,6 +909,7 @@ function planContext() {
     return { day: d + 1, ...dayInfo(d), items: ids.map((id, i) => {
       const n = snap.notes[id] || {}, g = legs.get(id + '>' + ids[i + 1]);
       return { id, name: names.get(id), start: n.start || null, stay: n.stay == null ? null : n.stay, memo: n.memo || '',
+        lat: n.lat == null ? null : n.lat, lng: n.lng == null ? null : n.lng,
         ...(g ? { leg: { mode: g.mode, minutes: g.minutes, km: g.meters == null ? null : Math.round(g.meters / 100) / 10, note: g.note, source: g.source } } : {}) };
     }) };
   });
@@ -888,7 +922,7 @@ function planContext() {
     stopKinds: STOP_KINDS,
     days: snap.days.map(l => l.filter(ok)),
     schedule,
-    stops: snap.stops,
+    stops: snap.stops.map(s => ({ ...s, mapUrl: mapSearchUrl(s.name, s.address), lat: (snap.notes[s.id] || {}).lat ?? null, lng: (snap.notes[s.id] || {}).lng ?? null })),
     places: places.sort((a, b) => b.votes - a.votes),
   };
 }
@@ -968,6 +1002,8 @@ function geoQueries(info) {
 async function placePoint(id) {
   const info = placeInfo(id);
   if (!info) return { none: true, tried: [] };
+  const saved = db.prepare('SELECT lat, lng FROM plan_notes WHERE place_id = ?').get(id);    // agent 查到並存下來的座標，優先用
+  if (saved && saved.lat != null && saved.lng != null) return { pt: { lat: saved.lat, lon: saved.lng }, level: 'saved' };
   const tried = [];
   for (const { q, level } of geoQueries(info)) {
     const g = await geocode(q);
@@ -1394,6 +1430,7 @@ async function planApi(req, res, route, u) {
     }
     changePlan(u, 'auto', () => {
       upsertStop(c.stop);
+      if (prev && (prev.name !== c.stop.name || prev.address !== c.stop.address)) setNote(c.stop.id, { lat: null, lng: null });
       if (!prev) {
         const lists = planLists(), list = lists[day - 1];
         list.splice(Number.isInteger(b.index) ? Math.max(0, Math.min(b.index, list.length)) : list.length, 0, c.stop.id);

@@ -74,6 +74,7 @@ curl -s -X PUT -H "Authorization: Bearer $TRAVEL_TOKEN" -H 'Content-Type: applic
 | `start` | 固定的開始時間，`"HH:MM"` 24 小時制。有營業時間、預約、班次才填；沒填，網頁用「上一站結束＋路程」推算（標「約」） |
 | `stay` | 停留分鐘，0–1440。沒填：候選地點當 60 分、起訖點和住宿當 0 分（只影響網頁上推算的時間，不會寫入） |
 | `memo` | 最長 500 字。寫為什麼排在這個時間、營業時間與公休、要排隊訂位等 |
+| `lat`、`lng` | 地圖座標（十進位度數，例如 `22.9971`、`120.2126`），**兩個要一起給**，`null` 清掉。範圍限台灣（lat 21.5–26.5、lng 118–122.5），超出或填反回 400。**必須是實際在地圖資料查到的，查不到就不要寫，不能憑印象或猜測填。** 有座標，網頁的「估算」就直接用它算路線、「查路線」也直接用它導航；沒有才用地址或店名去查。起訖點、住宿可以寫在 `stops[]` 裡（`stops[]` 的 `lat`、`lng`），效果一樣 |
 | `leg` | 從這一站到**當天下一站**的交通；當天最後一站不用寫（寫了會收到 `warnings`）。`mode`：`scooter` 機車、`walk`、`taxi`、`car`、`bike`、`bus`、`train`、`hsr`、`other`。`minutes` 0–1440，`km` 0–2000，`note` 最長 60 字。`leg: null` 刪除這一段 |
 | `stops` | 自訂地點：不在投票頁裡的起訖點、住宿。`id` 要是 `c_` 開頭（小寫英數、`_`、`-`，最長 32 字），`kind`：`transit`、`lodging`、`other`。先寫進 `stops` 才能放進 `days`；沒被 `days` 用到的會被刪掉。整份寫入時沒再列出的 `stops` 沿用現有的 |
 | `startDate` | 第 1 天的日期 `"YYYY-MM-DD"`（或 `null`），網頁用它顯示每天是星期幾；`context.schedule` 也會附上每天的 `date`、`weekday`。不進版本紀錄 |
@@ -81,12 +82,14 @@ curl -s -X PUT -H "Authorization: Bearer $TRAVEL_TOKEN" -H 'Content-Type: applic
 
 - 交通是記在「從哪一站到哪一站」上：兩站重排後又相鄰時，原本填的交通會自己回來。
 - `source` 記是誰填的：`manual`（網頁手填）、`agent`（AI 金鑰，網頁標「AI 填」）、`estimate`（網頁的「估算」，標「估算」）。你填的數字如果是估計值，請在 `note` 寫「估」。
-- `diff` 除了 `added`、`removed`、`moved`，還有 `edited`（時間／memo 改了哪些欄位）、`legs`（`added`／`removed`／`changed`，重排後不再相鄰的也會列在 `removed`）、`stops`（`added`／`removed`）。
+- 座標存在這個地點上，跟著地點走（版本紀錄也會存、還原）。自訂地點的名稱或地址改了、又沒給新座標，舊座標會被清掉。
+- `context` 的 `schedule[].items[]`、`stops[]` 會回 `lat`、`lng`（沒有就是 `null`）；`places[]` 與 `stops[]` 附 `mapUrl`（Google 地圖搜尋連結），方便去查位置。
+- `diff` 除了 `added`、`removed`、`moved`，還有 `edited`（時間／memo／座標改了哪些欄位）、`legs`（`added`／`removed`／`changed`，重排後不再相鄰的也會列在 `removed`）、`stops`（`added`／`removed`）。
 - 格式不對（時間格式、不認得的交通方式、超過長度、找不到的 `c_` id…）整份都不會寫入，回 400 和原因。
 
 ### 網頁的路程估算
 
-行程頁的「估算」是**網站伺服器**在你按下去時才查：地址 → 座標用 OpenStreetMap Nominatim，路線用 OSRM 公開伺服器（汽車路線；機車視同，時間多抓 10%），查不到路線時用直線距離×1.35。步行、腳踏車、公車用直線距離換算。兩個都是免費公開服務，不用金鑰，座標會快取。沒有地址又用店名查不到時，不會亂估，會請人自己填。這個功能 AI 金鑰不能呼叫；估算值一律標「估算」。
+行程頁的「估算」是**網站伺服器**在你按下去時才查：地址 → 座標用 OpenStreetMap Nominatim，路線用 OSRM 公開伺服器（汽車路線；機車視同，時間多抓 10%），查不到路線時用直線距離×1.35。行程裡的點如果已經有 `lat`、`lng`（助理查到的座標），就跳過地址查詢，直接用座標算路線，這是最準的做法；OpenStreetMap 幾乎沒有台灣門牌，只靠地址常常查不到。步行、腳踏車、公車用直線距離換算。兩個都是免費公開服務，不用金鑰，座標會快取。沒有地址又用店名查不到時，不會亂估，會請人自己填。這個功能 AI 金鑰不能呼叫；估算值一律標「估算」。
 
 ## 給助理的注意事項
 
