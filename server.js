@@ -908,6 +908,7 @@ const GEOCODE_URL = (process.env.GEOCODE_URL || 'https://nominatim.openstreetmap
 const ROUTE_URL = (process.env.ROUTE_URL || 'https://router.project-osrm.org').replace(/\/$/, '');
 const GEO_GAP_MS = process.env.GEO_GAP_MS != null ? Number(process.env.GEO_GAP_MS) : 1100;   // Nominatim 使用規範：每秒最多 1 次
 const GEO_REGION = process.env.GEO_REGION || '台南';
+const GEO_VIEWBOX = process.env.GEO_VIEWBOX || '120.05,23.20,120.45,22.85';   // 左,上,右,下：只在這個範圍裡找，不然「十平」會查到新北的店
 const GEO_UA = 'reels-to-travel-trip-planner/1.0';
 const GEO_MISS_TTL = 24 * 3600e3;
 let geoLast = 0, geoQueue = Promise.resolve();
@@ -920,55 +921,115 @@ function geoSlot() {
   geoQueue = p.catch(() => {});
   return p;
 }
-async function geocode(q) {
-  const hit = db.prepare('SELECT lat, lon, at FROM geo_cache WHERE q = ?').get(q);
-  if (hit && (hit.lat != null || Date.now() - hit.at < GEO_MISS_TTL)) return hit.lat == null ? null : { lat: hit.lat, lon: hit.lon };
+// 回傳 { pt } 找到；{ none: true } 服務正常但查不到；{ fail: 'net' | 'http', detail } 服務連不上或出錯（這種不會快取）
+async function geocode(q, { fresh = false } = {}) {
+  const key = 'v2|' + GEO_VIEWBOX + '|' + q;      // 查詢規則改過就換前綴，不沿用舊的（可能是錯的）快取
+  const hit = fresh ? null : db.prepare('SELECT lat, lon, at FROM geo_cache WHERE q = ?').get(key);
+  if (hit && (hit.lat != null || Date.now() - hit.at < GEO_MISS_TTL)) return hit.lat == null ? { none: true } : { pt: { lat: hit.lat, lon: hit.lon } };
   await geoSlot();
+  let r;
   try {
-    const r = await fetch(GEOCODE_URL + '/search?format=jsonv2&limit=1&countrycodes=tw&q=' + encodeURIComponent(q), { headers: { 'User-Agent': GEO_UA, 'Accept-Language': 'zh-TW' }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) return null;                                   // 服務忙或擋掉：這次不估，也不記成「查不到」
-    const j = await r.json();
-    const p = Array.isArray(j) && j[0] && Number.isFinite(Number(j[0].lat)) ? { lat: Number(j[0].lat), lon: Number(j[0].lon) } : null;
-    db.prepare('INSERT INTO geo_cache (q, lat, lon, at) VALUES (?, ?, ?, ?) ON CONFLICT(q) DO UPDATE SET lat = excluded.lat, lon = excluded.lon, at = excluded.at').run(q, p && p.lat, p && p.lon, Date.now());
-    return p;
-  } catch { return null; }
+    r = await fetch(GEOCODE_URL + '/search?format=jsonv2&limit=1&countrycodes=tw&bounded=1&viewbox=' + GEO_VIEWBOX + '&q=' + encodeURIComponent(q), { headers: { 'User-Agent': GEO_UA, 'Accept-Language': 'zh-TW' }, signal: AbortSignal.timeout(8000) });
+  } catch (e) {
+    const detail = String((e.cause && (e.cause.code || e.cause.message)) || e.name || e.message);
+    console.warn('geocode: network error', GEOCODE_URL, detail);
+    return { fail: 'net', detail };
+  }
+  if (!r.ok) { console.warn('geocode: HTTP', r.status, GEOCODE_URL); return { fail: 'http', detail: 'HTTP ' + r.status }; }
+  let j;
+  try { j = await r.json(); } catch { return { fail: 'http', detail: '回傳的不是 JSON' }; }
+  const p = Array.isArray(j) && j[0] && Number.isFinite(Number(j[0].lat)) ? { lat: Number(j[0].lat), lon: Number(j[0].lon) } : null;
+  db.prepare('INSERT INTO geo_cache (q, lat, lon, at) VALUES (?, ?, ?, ?) ON CONFLICT(q) DO UPDATE SET lat = excluded.lat, lon = excluded.lon, at = excluded.at').run(key, p && p.lat, p && p.lon, Date.now());
+  return p ? { pt: p } : { none: true };
 }
 function placeInfo(id) {
   if (STOP_ID.test(id)) return db.prepare('SELECT name, address FROM plan_stops WHERE id = ?').get(id);
   const m = /^i(\d+)$/.exec(id);
   return m && db.prepare('SELECT name, address FROM items WHERE id = ?').get(Number(m[1]));
 }
+// 開放街圖（OSM）幾乎沒有台灣的門牌，也只收錄一部分店家，所以一路放寬：
+// 1) 完整地址（去掉樓層；OSM 用「臺」不用「台」）→ 2) 店名（只在 GEO_VIEWBOX 範圍內）→ 3) 只剩路段（位置是路段中點，誤差較大）
+function geoQueries(info) {
+  const out = [], addr = String(info.address || '').trim().replace(/台/g, '臺').replace(/\s+/g, '');
+  let road = null;
+  if (addr) {
+    const noFloor = addr.replace(/(?:\d+|[一二三四五六七八九十]+)(?:樓|F|f)[\s\S]*$/, '').replace(/號[\s\S]*$/, '號');
+    out.push({ q: noFloor, level: 'exact' });
+    const m = /^[\s\S]*?(?:路|街|大道)(?:[一二三四五六七八九十]+段)?/.exec(noFloor);
+    if (m) road = m[0].replace(/[^市縣區鄉鎮]{1,6}[里村](?=[^市縣區鄉鎮]{1,8}(?:路|街|大道))/, '');
+  }
+  const base = String(info.name || '').replace(/[（(][\s\S]*$/, '').trim();
+  if (base) out.push({ q: base.startsWith(GEO_REGION) ? base : GEO_REGION + ' ' + base, level: 'exact' });
+  if (road) out.push({ q: road, level: 'road' });
+  const seen = new Set();
+  return out.filter(x => x.q && !seen.has(x.q) && seen.add(x.q));
+}
+// 回傳 { pt, level } | { fail, detail } | { none: true, tried }
 async function placePoint(id) {
   const info = placeInfo(id);
-  if (!info) return null;
-  for (const q of [info.address, GEO_REGION + ' ' + info.name].filter(Boolean)) { const p = await geocode(q); if (p) return p; }
-  return null;
+  if (!info) return { none: true, tried: [] };
+  const tried = [];
+  for (const { q, level } of geoQueries(info)) {
+    const g = await geocode(q);
+    if (g.pt) return { pt: g.pt, level };
+    if (g.fail) return g;
+    tried.push(q);
+  }
+  return { none: true, tried };
 }
 const haversine = (a, b) => {
   const r = x => x * Math.PI / 180, dLat = r(b.lat - a.lat), dLon = r(b.lon - a.lon);
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 };
+// 路線：OSRM 公開伺服器（汽車路線）。回傳 { meters, seconds } | { fail, detail }
+async function osrmRoute(a, b) {
+  try {
+    const r = await fetch(`${ROUTE_URL}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`, { headers: { 'User-Agent': GEO_UA }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) { console.warn('route: HTTP', r.status, ROUTE_URL); return { fail: 'http', detail: 'HTTP ' + r.status }; }
+    const j = await r.json();
+    const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
+    if (rt && rt.distance >= 0 && rt.duration >= 0) return { meters: Math.round(rt.distance), seconds: rt.duration };
+    return { fail: 'http', detail: '查不到路線（' + (j && j.code) + '）' };
+  } catch (e) {
+    const detail = String((e.cause && (e.cause.code || e.cause.message)) || e.name || e.message);
+    console.warn('route: network error', ROUTE_URL, detail);
+    return { fail: 'net', detail };
+  }
+}
 async function estimateLeg(from, to, mode) {
   if (!['scooter', 'car', 'taxi', 'walk', 'bike', 'bus'].includes(mode)) return { error: MODES[mode] + '沒辦法估算，請自己填分鐘' };
-  const a = await placePoint(from), b = await placePoint(to);
-  if (!a || !b) return { error: '查不到「' + (placeInfo(!a ? from : to) || {}).name + '」的位置（地址不完整，或查詢服務暫時不能用），請自己填，或按「查路線」到 Google 地圖看' };
+  const pa = await placePoint(from), pb = await placePoint(to);
+  for (const [g, id] of [[pa, from], [pb, to]]) {
+    if (g.pt) continue;
+    const name = (placeInfo(id) || {}).name;
+    if (g.fail === 'net') return { error: '伺服器連不到地址查詢服務（' + new URL(GEOCODE_URL).host + '）：' + g.detail };
+    if (g.fail === 'http') return { error: '地址查詢服務沒有正常回應（' + g.detail + '），稍後再試' };
+    return { error: '地址查詢服務找不到「' + name + '」的位置' + (g.tried && g.tried.length ? '（試過：' + g.tried.join('、') + '）' : '') + '，請自己填，或按「查路線」到 Google 地圖看' };
+  }
+  const a = pa.pt, b = pb.pt;
+  const rough = pa.level === 'road' || pb.level === 'road' ? '；位置只到路段，誤差較大' : '';
   const line = haversine(a, b);
   if (mode === 'walk' || mode === 'bike' || mode === 'bus') {
     const f = mode === 'bus' ? 1.4 : 1.3, perMin = { walk: 75, bike: 200, bus: 250 }[mode];
     const meters = Math.round(line * f);
     return { meters, minutes: Math.max(1, Math.ceil(meters / perMin) + (mode === 'bus' ? 10 : 0)),
-      note: '估算：直線距離×' + f + '，' + { walk: '時速 4.5 公里', bike: '時速 12 公里', bus: '時速 15 公里＋候車 10 分' }[mode] };
+      note: '估算：直線距離×' + f + '，' + { walk: '時速 4.5 公里', bike: '時速 12 公里', bus: '時速 15 公里＋候車 10 分' }[mode] + rough };
   }
-  // 機車、汽車、計程車：先用地圖路線（OSRM 汽車路線；機車市區速度相近，時間多抓 10%），查不到再用直線距離估
-  try {
-    const r = await fetch(`${ROUTE_URL}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`, { headers: { 'User-Agent': GEO_UA }, signal: AbortSignal.timeout(8000) });
-    const j = r.ok && await r.json();
-    const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
-    if (rt && rt.distance >= 0 && rt.duration >= 0) return { meters: Math.round(rt.distance), minutes: Math.max(1, Math.ceil(rt.duration * 1.1 / 60)), note: '估算：地圖汽車路線' + (mode === 'scooter' ? '，機車視同' : '') };
-  } catch {}
+  // 機車、汽車、計程車：先用地圖路線（機車市區速度與汽車相近，時間多抓 10%），查不到再用直線距離估
+  const rt = await osrmRoute(a, b);
+  if (rt.meters != null) return { meters: rt.meters, minutes: Math.max(1, Math.ceil(rt.seconds * 1.1 / 60)), note: '估算：地圖汽車路線' + (mode === 'scooter' ? '，機車視同' : '') + rough };
   const meters = Math.round(line * 1.35);
-  return { meters, minutes: Math.max(1, Math.ceil(meters / 367)), note: '估算：直線距離×1.35，時速 22 公里（路線服務暫時不能用）' };
+  return { meters, minutes: Math.max(1, Math.ceil(meters / 367)), note: '估算：直線距離×1.35（路線服務連不上）' + rough };
+}
+// 管理者按「測試路程估算服務」：不動行程，只回報兩個外部服務連不連得到
+async function geoCheck() {
+  const steps = [];
+  const g = await geocode('台南火車站', { fresh: true });
+  steps.push({ name: '地址查詢（' + new URL(GEOCODE_URL).host + '）', ok: !!g.pt, detail: g.pt ? '找到座標 ' + g.pt.lat.toFixed(4) + ', ' + g.pt.lon.toFixed(4) : g.fail === 'net' ? '連不上：' + g.detail : g.fail ? '服務回應異常：' + g.detail : '連得上，但查不到「台南火車站」' });
+  const r = await osrmRoute({ lat: 22.9971, lon: 120.2126 }, { lat: 22.9908, lon: 120.2038 });
+  steps.push({ name: '路線（' + new URL(ROUTE_URL).host + '）', ok: r.meters != null, detail: r.meters != null ? '路線 ' + (r.meters / 1000).toFixed(1) + ' 公里、' + Math.round(r.seconds / 60) + ' 分' : (r.fail === 'net' ? '連不上：' : '服務回應異常：') + r.detail });
+  return steps;
 }
 
 // ---------- HTTP 工具 ----------
@@ -1168,6 +1229,12 @@ async function api(req, res, url) {
     db.prepare('UPDATE users SET pw_hash = ? WHERE id = ?').run(hashPw(np), target.id);
     revokeTokens('user_id = ?', target.id);
     return send(res, 200, { ok: true });
+  }
+
+  if (route === 'POST /api/admin/geo-check') {       // 管理者：測試路程估算用的兩個外部服務連不連得到（不改行程）
+    const u = currentUser(req);
+    if (!can(u, 'admin:users')) return send(res, 403, { ok: false, error: '只有管理者可以用' });
+    return send(res, 200, { ok: true, steps: await geoCheck() });
   }
 
   // ----- AI 金鑰：只能用瀏覽器登入管理 -----

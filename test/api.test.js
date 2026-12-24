@@ -34,7 +34,8 @@ test.before(async () => {
     if (u.pathname === '/search') {
       const q = u.searchParams.get('q');
       mockCalls.geocode.push(q);
-      res.end(JSON.stringify(q.includes('店3') ? [] : [{ lat: q.includes('店2') ? '22.99' : '22.97', lon: '120.20' }]));
+      if (q.includes('壞掉')) { res.statusCode = 503; return res.end('{}'); }
+      res.end(JSON.stringify(q.includes('店3') || q.includes('3樓') ? [] : [{ lat: q.includes('店2') ? '22.99' : '22.97', lon: '120.20' }]));
     } else if (u.pathname.startsWith('/route/v1/driving/')) {
       mockCalls.route++;
       res.end(JSON.stringify({ code: 'Ok', routes: [{ distance: 5000, duration: 600 }] }));
@@ -340,10 +341,23 @@ test('行程時間軸：時間、memo、交通、自訂起訖點', async t => {
     assert.equal(mockCalls.geocode.length, n, '座標有快取，不重查');
     r = await post('estimate', { from: 'i2', to: 'i3' });
     assert.equal(r.status, 422);
-    assert.match(r.error, /店3/);
+    assert.match(r.error, /找不到「店3」/);
     r = await post('estimate', { from: 'i1', to: 'i2', mode: 'hsr' });
     assert.equal(r.status, 422);
     assert.equal((await post('estimate', { from: 'i1', to: 'i3' })).status, 400, '不相鄰');
+    // 帶樓層的地址：完整地址查不到，放寬成去掉樓層的地址就查得到
+    const putc = async body => call('PUT', '/api/plan', { cookie: boss, body: { rev: (await call('GET', '/api/plan', { cookie: boss })).rev, ...body } });   // 用 cookie，免得金鑰撞到每分鐘 60 次的上限
+    r = await putc({ days: [['i1', 'c_fl', 'c_bad'], []], stops: [{ id: 'c_fl', name: '有樓層的店', address: '台南市中西區忠義路二段1號3樓' }, { id: 'c_bad', name: '壞掉的服務', address: '壞掉路1號' }] });
+    assert.equal(r.status, 200);
+    mockCalls.geocode.length = 0;
+    r = await post('estimate', { from: 'i1', to: 'c_fl' });
+    assert.equal(r.status, 200);
+    assert.ok(mockCalls.geocode.includes('臺南市中西區忠義路二段1號'), '放寬後的地址：' + mockCalls.geocode.join(' | '));
+    // 外部服務出錯時，說明是哪一種問題，不是一律「查不到」
+    r = await post('estimate', { from: 'c_fl', to: 'c_bad' });
+    assert.equal(r.status, 422);
+    assert.match(r.error, /沒有正常回應.*HTTP 503/);
+    assert.equal((await call('POST', '/api/admin/geo-check', { cookie: boss })).steps.length, 2);
     // 金鑰不能打這些路由
     assert.equal((await call('POST', '/api/plan/estimate', { token, body: { from: 'i1', to: 'i2' } })).status, 403);
     assert.equal((await call('POST', '/api/plan/note', { token, body: { placeId: 'i1', memo: 'x' } })).status, 403);

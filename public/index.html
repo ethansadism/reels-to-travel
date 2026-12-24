@@ -511,6 +511,9 @@ html,body{overflow-x:clip;overscroll-behavior-x:none}
 <p class="hint" style="margin:2px 0 8px">下面可以逐人開放。關掉任一開關會立刻撤銷相關的金鑰。</p>
 <div id="adminList" style="max-height:50vh;overflow:auto"></div>
 <p class="err" id="adminMsg" aria-live="polite"></p>
+<p class="hint" style="margin:10px 0 4px">行程頁的「估算」要連到兩個免費的外部服務（地址查詢、路線）。連不到或查不到時，按這裡看是哪一個出問題：</p>
+<button type="button" class="smallbtn" id="geoCheck">測試路程估算服務</button>
+<div id="geoOut" class="hint" aria-live="polite" style="white-space:pre-wrap"></div>
 <div class="row"><button type="button" class="btn ghost" id="adminClose" style="color:var(--ink)">關閉</button></div>
 </dialog>
 
@@ -1101,6 +1104,14 @@ if(typeof adminDlg.showModal === 'function') adminDlg.showModal(); else adminDlg
 });
 });
 document.getElementById('adminClose').addEventListener('click', function(){ adminDlg.close();});
+document.getElementById('geoCheck').addEventListener('click', function(){
+var btn = this, out = document.getElementById('geoOut');
+btn.disabled = true; out.textContent = '測試中…（約 2–10 秒）';
+api('POST','/api/admin/geo-check').then(function(d){
+btn.disabled = false;
+out.textContent = d.ok? d.steps.map(function(x){ return (x.ok? '✓ ': '✗ ') + x.name + '：' + x.detail;}).join('\n'): (d.error || '失敗');
+}).catch(function(){ btn.disabled = false; out.textContent = '網路異常';});
+});
 function setApiAccess(body){
 api('POST','/api/admin/api-access', body).then(function(d){
 document.getElementById('adminMsg').textContent = d.ok? '已更新': (d.error || '失敗');
@@ -1771,20 +1782,20 @@ var todo = [];
 for(var i=1;i<list.length;i++) if(!legBetween(list[i-1].placeId, list[i].placeId)) todo.push([list[i-1].placeId, list[i].placeId]);
 if(!todo.length){ toast('planToast','這一天每一段都有交通資料了'); return;}
 btn.disabled = true;
-var n = 0, bad = 0;
+var n = 0, bad = 0, firstErr = '';
 (function next(){
 if(!todo.length){
 btn.disabled = false;
-toast('planToast', '估算完成' + (bad? '，有 ' + bad + ' 段查不到位置，請自己填': ''));
+toast('planToast', bad? '估算完成，但有 ' + bad + ' 段失敗。第一個原因：' + firstErr: '估算完成');
 renderPlan();
 return;
 }
 var p = todo.shift();
 toast('planToast', '估算中 ' + (++n) + ' / ' + (n + todo.length) + '…（查地址每秒只能查一次）');
 api('POST','/api/plan/estimate',{from:p[0], to:p[1], mode:planData.defaultMode}).then(function(d){
-if(d.ok) planData = d; else bad++;
+if(d.ok) planData = d; else { bad++; if(!firstErr) firstErr = d.error || '不明原因';}
 next();
-}).catch(function(){ bad++; next();});
+}).catch(function(){ bad++; if(!firstErr) firstErr = '網路異常'; next();});
 })();
 }
 var legDlg = document.getElementById('legDlg'), legCtx = null;
