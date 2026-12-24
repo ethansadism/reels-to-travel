@@ -285,6 +285,8 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .col.day .pcard,.col.pool .pcard{border-color:transparent}
 .adjust{margin-top:6px}
 .adjust[hidden]{display:none}
+.legtools{display:flex;gap:8px;margin:10px 0 2px}
+.legtools .btn{text-decoration:none;display:inline-flex;align-items:center}
 .ptinfo{font-size:.78rem;color:var(--ink2);margin:4px 0}
 .phead{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .phead b{flex:1;min-width:0}
@@ -571,11 +573,12 @@ html,body{overflow-x:clip;overscroll-behavior-x:none}
 <input id="legKm" type="number" inputmode="decimal" min="0" max="2000" step="0.1" placeholder="例如 3.2">
 <label for="legNote">備註（可不填）</label>
 <input id="legNote" maxlength="60" placeholder="例如 走中山路、要停機車">
-<p class="hint">不知道怎麼走可以按「估算」（用地圖資料算，不是導航），或到 <a id="legDir" href="#" target="_blank" rel="noopener">Google 地圖看路線 ↗</a> 再回來填。</p>
+<div class="legtools"><button type="button" class="btn ghost" id="legEst" style="color:var(--ink)">估算</button>
+<a class="btn ghost legdir" href="#" target="_blank" rel="noopener" style="color:var(--ink)">查路線 ↗</a></div>
+<p class="hint">路程時間僅供參考，請按<a class="legdir" href="#" target="_blank" rel="noopener">查路線</a>至地圖確認。</p>
 <p class="err" id="legMsg" aria-live="polite"></p>
 <div class="row">
 <button type="button" class="btn ghost hidden" id="legDel" style="color:var(--ink)">刪除</button>
-<button type="button" class="btn ghost" id="legEst" style="color:var(--ink)">估算</button>
 <button type="button" class="btn ghost" id="legClose" style="color:var(--ink)">取消</button>
 <button type="submit" class="btn primary">儲存</button>
 </div>
@@ -1675,7 +1678,8 @@ if(idx) html += legRowHtml(list[idx-1].placeId, it.placeId);
 html += dayItemHtml(it, idx, list.length, calc[idx]);
 });
 if(canEdit) html += '<div class="daybtns"><button type="button" class="smallbtn" data-addstop="' + d + '">＋ 起訖點／住宿</button>' +
-(list.length > 1? '<button type="button" class="smallbtn" data-estday="' + d + '">估算缺少的交通</button>': '') + '</div>';
+(list.length > 1? '<button type="button" class="smallbtn" data-estday="' + d + '">估算缺少的交通</button>': '') + '</div>' +
+(list.length > 1? '<p class="hint estnote">路程時間僅供參考，請按各段的「查路線」至地圖確認。</p>': '');
 html += '</div>';
 }
 board.innerHTML = html;
@@ -1819,10 +1823,11 @@ document.getElementById('legKm').value = leg && leg.meters != null? Math.round(l
 document.getElementById('legNote').value = leg? leg.note: '';
 document.getElementById('legDel').classList.toggle('hidden', !leg);
 document.getElementById('legMsg').textContent = '';
-document.getElementById('legDir').href = dirUrl(from, to, ms.value);
+setLegDir(dirUrl(from, to, ms.value));
 showDlg(legDlg);
 }
-document.getElementById('legMode').addEventListener('change', function(){ if(legCtx) document.getElementById('legDir').href = dirUrl(legCtx.from, legCtx.to, this.value);});
+function setLegDir(url){ Array.prototype.forEach.call(document.querySelectorAll('#legForm .legdir'), function(a){ a.href = url;});}
+document.getElementById('legMode').addEventListener('change', function(){ if(legCtx) setLegDir(dirUrl(legCtx.from, legCtx.to, this.value));});
 document.getElementById('legForm').addEventListener('submit', function(e){
 e.preventDefault();
 var msg = document.getElementById('legMsg');

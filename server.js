@@ -939,7 +939,8 @@ function listVersions() {
 // 兩個都是免費、不用金鑰的公開服務，只在使用者按「估算」時由伺服器呼叫，結果都標示「估算」。
 // 查不到座標（地址不完整）就不估，請人自己填。座標快取在 geo_cache，同一個地址不重查。
 const GEOCODE_URL = (process.env.GEOCODE_URL || 'https://nominatim.openstreetmap.org').replace(/\/$/, '');
-const ROUTE_URL = (process.env.ROUTE_URL || 'https://router.project-osrm.org').replace(/\/$/, '');
+const ROUTE_URL = (process.env.ROUTE_URL || 'https://valhalla1.openstreetmap.de').replace(/\/$/, '');      // 路線：Valhalla 公用伺服器（有機車模式）
+const OSRM_URL = (process.env.OSRM_URL || 'https://router.project-osrm.org').replace(/\/$/, '');            // Valhalla 連不上時的備援（只有汽車路線）
 const GEO_GAP_MS = process.env.GEO_GAP_MS != null ? Number(process.env.GEO_GAP_MS) : 1100;   // Nominatim 使用規範：每秒最多 1 次
 const GEO_REGION = process.env.GEO_REGION || '台南';
 const GEO_VIEWBOX = process.env.GEO_VIEWBOX || '120.05,23.20,120.45,22.85';   // 左,上,右,下：只在這個範圍裡找，不然「十平」會查到新北的店
@@ -1018,18 +1019,35 @@ const haversine = (a, b) => {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLon / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 };
-// 路線：OSRM 公開伺服器（汽車路線）。回傳 { meters, seconds } | { fail, detail }
+// 路線：Valhalla 公用伺服器（免費、不用金鑰，有機車／汽車／步行／腳踏車模式，公平使用有限流，所以只在按「估算」時才呼叫）。
+// 回傳 { meters, seconds } | { fail, detail }
+const VALHALLA_COSTING = { scooter: 'motor_scooter', car: 'auto', taxi: 'auto', walk: 'pedestrian', bike: 'bicycle' };
+async function valhallaRoute(a, b, mode) {
+  const json = JSON.stringify({ locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: VALHALLA_COSTING[mode] || 'auto', units: 'km' });
+  try {
+    const r = await fetch(ROUTE_URL + '/route?json=' + encodeURIComponent(json), { headers: { 'User-Agent': GEO_UA, 'X-Client-Id': 'reels-to-travel' }, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) { console.warn('route: HTTP', r.status, ROUTE_URL); return { fail: 'http', detail: 'HTTP ' + r.status }; }
+    const j = await r.json(), sm = j && j.trip && j.trip.summary;
+    if (sm && sm.length >= 0 && sm.time >= 0) return { meters: Math.round(sm.length * 1000), seconds: sm.time };
+    return { fail: 'http', detail: '查不到路線' };
+  } catch (e) {
+    const detail = String((e.cause && (e.cause.code || e.cause.message)) || e.name || e.message);
+    console.warn('route: network error', ROUTE_URL, detail);
+    return { fail: 'net', detail };
+  }
+}
+// 備援：OSRM 公開伺服器（只有汽車路線）
 async function osrmRoute(a, b) {
   try {
-    const r = await fetch(`${ROUTE_URL}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`, { headers: { 'User-Agent': GEO_UA }, signal: AbortSignal.timeout(8000) });
-    if (!r.ok) { console.warn('route: HTTP', r.status, ROUTE_URL); return { fail: 'http', detail: 'HTTP ' + r.status }; }
+    const r = await fetch(`${OSRM_URL}/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`, { headers: { 'User-Agent': GEO_UA }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) { console.warn('route: HTTP', r.status, OSRM_URL); return { fail: 'http', detail: 'HTTP ' + r.status }; }
     const j = await r.json();
     const rt = j && j.code === 'Ok' && j.routes && j.routes[0];
     if (rt && rt.distance >= 0 && rt.duration >= 0) return { meters: Math.round(rt.distance), seconds: rt.duration };
     return { fail: 'http', detail: '查不到路線（' + (j && j.code) + '）' };
   } catch (e) {
     const detail = String((e.cause && (e.cause.code || e.cause.message)) || e.name || e.message);
-    console.warn('route: network error', ROUTE_URL, detail);
+    console.warn('route: network error', OSRM_URL, detail);
     return { fail: 'net', detail };
   }
 }
@@ -1046,25 +1064,31 @@ async function estimateLeg(from, to, mode) {
   const a = pa.pt, b = pb.pt;
   const rough = pa.level === 'road' || pb.level === 'road' ? '；位置只到路段，誤差較大' : '';
   const line = haversine(a, b);
-  if (mode === 'walk' || mode === 'bike' || mode === 'bus') {
-    const f = mode === 'bus' ? 1.4 : 1.3, perMin = { walk: 75, bike: 200, bus: 250 }[mode];
-    const meters = Math.round(line * f);
-    return { meters, minutes: Math.max(1, Math.ceil(meters / perMin) + (mode === 'bus' ? 10 : 0)),
-      note: '估算：直線距離×' + f + '，' + { walk: '時速 4.5 公里', bike: '時速 12 公里', bus: '時速 15 公里＋候車 10 分' }[mode] + rough };
+  const NAME = { scooter: '機車', car: '汽車', taxi: '汽車', walk: '步行', bike: '腳踏車' };
+  if (mode !== 'bus') {
+    const rt = await valhallaRoute(a, b, mode);
+    if (rt.meters != null) return { meters: rt.meters, minutes: Math.max(1, Math.ceil(rt.seconds / 60)), note: '估算：地圖' + NAME[mode] + '路線' + rough };
   }
-  // 機車、汽車、計程車：先用地圖路線（機車市區速度與汽車相近，時間多抓 10%），查不到再用直線距離估
-  const rt = await osrmRoute(a, b);
-  if (rt.meters != null) return { meters: rt.meters, minutes: Math.max(1, Math.ceil(rt.seconds * 1.1 / 60)), note: '估算：地圖汽車路線' + (mode === 'scooter' ? '，機車視同' : '') + rough };
-  const meters = Math.round(line * 1.35);
-  return { meters, minutes: Math.max(1, Math.ceil(meters / 367)), note: '估算：直線距離×1.35（路線服務連不上）' + rough };
+  if (mode === 'scooter' || mode === 'car' || mode === 'taxi') {
+    // Valhalla 連不上：改用 OSRM 的汽車路線（機車市區速度與汽車相近，時間多抓 10%）
+    const rt = await osrmRoute(a, b);
+    if (rt.meters != null) return { meters: rt.meters, minutes: Math.max(1, Math.ceil(rt.seconds * 1.1 / 60)), note: '估算：備援地圖汽車路線' + (mode === 'scooter' ? '，機車視同' : '') + rough };
+    const meters = Math.round(line * 1.35);
+    return { meters, minutes: Math.max(1, Math.ceil(meters / 367)), note: '估算：直線距離×1.35（路線服務連不上）' + rough };
+  }
+  // 步行、腳踏車（路線服務連不上時）、公車：直線距離換算
+  const f = mode === 'bus' ? 1.4 : 1.3, perMin = { walk: 75, bike: 200, bus: 250 }[mode];
+  const meters = Math.round(line * f);
+  return { meters, minutes: Math.max(1, Math.ceil(meters / perMin) + (mode === 'bus' ? 10 : 0)),
+    note: '估算：直線距離×' + f + '，' + { walk: '時速 4.5 公里', bike: '時速 12 公里', bus: '時速 15 公里＋候車 10 分' }[mode] + rough };
 }
 // 管理者按「測試路程估算服務」：不動行程，只回報兩個外部服務連不連得到
 async function geoCheck() {
   const steps = [];
   const g = await geocode('台南火車站', { fresh: true });
   steps.push({ name: '地址查詢（' + new URL(GEOCODE_URL).host + '）', ok: !!g.pt, detail: g.pt ? '找到座標 ' + g.pt.lat.toFixed(4) + ', ' + g.pt.lon.toFixed(4) : g.fail === 'net' ? '連不上：' + g.detail : g.fail ? '服務回應異常：' + g.detail : '連得上，但查不到「台南火車站」' });
-  const r = await osrmRoute({ lat: 22.9971, lon: 120.2126 }, { lat: 22.9908, lon: 120.2038 });
-  steps.push({ name: '路線（' + new URL(ROUTE_URL).host + '）', ok: r.meters != null, detail: r.meters != null ? '路線 ' + (r.meters / 1000).toFixed(1) + ' 公里、' + Math.round(r.seconds / 60) + ' 分' : (r.fail === 'net' ? '連不上：' : '服務回應異常：') + r.detail });
+  const r = await valhallaRoute({ lat: 22.9971, lon: 120.2126 }, { lat: 22.9908, lon: 120.2038 }, 'scooter');
+  steps.push({ name: '機車路線（' + new URL(ROUTE_URL).host + '）', ok: r.meters != null, detail: r.meters != null ? '路線 ' + (r.meters / 1000).toFixed(1) + ' 公里、' + Math.round(r.seconds / 60) + ' 分' : (r.fail === 'net' ? '連不上：' : '服務回應異常：') + r.detail });
   return steps;
 }
 

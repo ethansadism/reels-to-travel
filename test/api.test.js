@@ -14,7 +14,7 @@ const PORT = 3900 + (process.pid % 500);
 const BASE = 'http://127.0.0.1:' + PORT;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rtt-'));
 let server, mock;
-const mockCalls = { geocode: [], route: 0 };
+const mockCalls = { geocode: [], route: 0, valhalla: [] };   // route = 備援 OSRM 被呼叫的次數
 
 async function call(method, url, { cookie, token, body, headers = {} } = {}) {
   const h = { ...headers };
@@ -36,6 +36,11 @@ test.before(async () => {
       mockCalls.geocode.push(q);
       if (q.includes('壞掉')) { res.statusCode = 503; return res.end('{}'); }
       res.end(JSON.stringify(q.includes('店3') || q.includes('3樓') ? [] : [{ lat: q.includes('店2') ? '22.99' : '22.97', lon: '120.20' }]));
+    } else if (u.pathname === '/route') {       // 假的 Valhalla：固定 5 公里 / 10 分鐘；起點緯度 22.5 就回 503，用來測備援
+      const j = JSON.parse(u.searchParams.get('json'));
+      mockCalls.valhalla.push({ costing: j.costing, client: req.headers['x-client-id'] });
+      if (j.locations[0].lat === 22.5) { res.statusCode = 503; return res.end('{}'); }
+      res.end(JSON.stringify({ trip: { summary: { length: 5, time: 600 } } }));
     } else if (u.pathname.startsWith('/route/v1/driving/')) {
       mockCalls.route++;
       res.end(JSON.stringify({ code: 'Ok', routes: [{ distance: 5000, duration: 600 }] }));
@@ -43,7 +48,7 @@ test.before(async () => {
   });
   await new Promise(r => mock.listen(0, '127.0.0.1', r));
   const mockUrl = 'http://127.0.0.1:' + mock.address().port;
-  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DATA_DIR: dir, ADMIN_USERS: 'boss', NODE_NO_WARNINGS: '1', GEOCODE_URL: mockUrl, ROUTE_URL: mockUrl, GEO_GAP_MS: '0' }, stdio: ['ignore', 'ignore', 'inherit'] });
+  server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DATA_DIR: dir, ADMIN_USERS: 'boss', NODE_NO_WARNINGS: '1', GEOCODE_URL: mockUrl, ROUTE_URL: mockUrl, OSRM_URL: mockUrl, GEO_GAP_MS: '0' }, stdio: ['ignore', 'ignore', 'inherit'] });
   for (let i = 0; i < 100; i++) {
     try { await call('GET', '/api/health'); break; } catch { await new Promise(r => setTimeout(r, 100)); }
   }
@@ -334,8 +339,9 @@ test('行程時間軸：時間、memo、交通、自訂起訖點', async t => {
     mockCalls.geocode.length = 0;
     let r = await post('estimate', { from: 'i1', to: 'i2' });
     assert.equal(r.status, 200);
-    assert.deepEqual(r.legs.find(l => l.from === 'i1'), { from: 'i1', to: 'i2', mode: 'scooter', minutes: 11, meters: 5000, note: '估算：地圖汽車路線，機車視同', source: 'estimate' });
-    assert.equal(mockCalls.route, 1);
+    assert.deepEqual(r.legs.find(l => l.from === 'i1'), { from: 'i1', to: 'i2', mode: 'scooter', minutes: 10, meters: 5000, note: '估算：地圖機車路線', source: 'estimate' });
+    assert.deepEqual(mockCalls.valhalla, [{ costing: 'motor_scooter', client: 'reels-to-travel' }], '機車用 Valhalla 的機車模式');
+    assert.equal(mockCalls.route, 0, 'Valhalla 正常就不碰備援');
     const n = mockCalls.geocode.length;
     await post('estimate', { from: 'i1', to: 'i2', mode: 'taxi' });
     assert.equal(mockCalls.geocode.length, n, '座標有快取，不重查');
@@ -385,7 +391,7 @@ test('行程時間軸：時間、memo、交通、自訂起訖點', async t => {
     r = await putc({ days: [['i2', 'i1'], []] });
     assert.equal(r.items.find(i => i.placeId === 'i1').lat, 22.99);
     // 有座標就不查地址：店3 沒有任何地址查得到，給了座標就能估
-    mockCalls.geocode.length = 0; const routes = mockCalls.route;
+    mockCalls.geocode.length = 0; const routes = mockCalls.valhalla.length;
     r = await putc({ days: [['i1', 'i3'], []] });
     assert.equal((await call('POST', '/api/plan/estimate', { cookie: boss, body: { from: 'i1', to: 'i3' } })).status, 422, '店3沒座標：查不到');
     r = await putc({ days: [['i1', { id: 'i3', lat: 22.95, lng: 120.19 }], []] });
@@ -393,8 +399,21 @@ test('行程時間軸：時間、memo、交通、自訂起訖點', async t => {
     r = await call('POST', '/api/plan/estimate', { cookie: boss, body: { from: 'i1', to: 'i3' } });
     assert.equal(r.status, 200);
     assert.equal(mockCalls.geocode.length, 0, '兩邊都有座標：完全不查地址');
-    assert.equal(mockCalls.route, routes + 1);
+    assert.equal(mockCalls.valhalla.length, routes + 1);
     assert.doesNotMatch(r.legs.find(l => l.from === 'i1').note, /路段/);
+    // Valhalla 連不上：備援 OSRM（汽車，機車多抓 10%）；步行走 Valhalla 的步行模式
+    r = await putc({ days: [[{ id: 'i1', lat: 22.5, lng: 120.2 }, 'i2'], []] });
+    r = await call('POST', '/api/plan/estimate', { cookie: boss, body: { from: 'i1', to: 'i2' } });
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.legs.find(l => l.from === 'i1'), { from: 'i1', to: 'i2', mode: 'scooter', minutes: 11, meters: 5000, note: '估算：備援地圖汽車路線，機車視同', source: 'estimate' });
+    assert.equal(mockCalls.route, 1);
+    r = await call('POST', '/api/plan/estimate', { cookie: boss, body: { from: 'i1', to: 'i2', mode: 'walk' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.legs.find(l => l.from === 'i1').note, '估算：直線距離×1.3，時速 4.5 公里', '備援只有汽車，步行退回直線換算');
+    r = await putc({ days: [[{ id: 'i1', lat: 22.99, lng: 120.2 }, { id: 'i3', lat: 22.95, lng: 120.19 }], []] });
+    r = await call('POST', '/api/plan/estimate', { cookie: boss, body: { from: 'i1', to: 'i3', mode: 'walk' } });
+    assert.equal(r.legs.find(l => l.from === 'i1').note, '估算：地圖步行路線');
+    assert.equal(mockCalls.valhalla.at(-1).costing, 'pedestrian');
     // 自訂地點：寫在 stops 裡；名稱或地址改了又沒給新座標，舊座標清掉
     r = await putc({ days: [['i1', 'c_pt']], stops: [{ id: 'c_pt', name: '某旅館', address: '台南市中西區神農街73號', lat: 22.9969, lng: 120.1986 }] });
     assert.equal(r.status, 200);
