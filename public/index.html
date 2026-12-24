@@ -287,12 +287,24 @@ footer{margin:40px 0 10px;color:var(--ink2);font-size:.85rem;text-align:center}
 .adjust[hidden]{display:none}
 .phead{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
 .phead b{flex:1;min-width:0}
-.adjbtn{flex:none;display:grid;place-items:center;width:2.25rem;height:2.25rem;margin:-6px -8px 0 0;border:0;border-radius:999px;background:none;color:var(--ink2);cursor:pointer}
-.adjbtn:hover{background:var(--chip)}
-.adjbtn.on{background:var(--teal);color:var(--teal-ink)}
-.rmbtn{margin-left:auto;color:var(--bad-ink)}
+.tl-item{row-gap:6px}
+.tl-time span{display:block;white-space:nowrap}
+.tl-time .t3{font-size:.72rem;color:var(--ink2);margin-top:2px}
+button.tl-time{width:100%;border:0;border-radius:var(--r-sm);background:var(--surface);box-shadow:var(--shadow);color:inherit;font:inherit;line-height:1.25;padding:9px 0 6px;text-align:center;cursor:pointer}
+button.tl-time .tl-adj{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:6px;font-size:.75rem;font-weight:700;color:var(--teal)}
+button.tl-time em{font-style:normal}
+button.tl-time .t1{font-size:.85rem}
+button.tl-time.on{background:var(--teal);color:var(--teal-ink)}
+.tl-time.on span,.tl-time.on .t1.fixed,button.tl-time.on .tl-adj{color:var(--teal-ink)}
+.adjust{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:0;padding:8px;border-radius:var(--r-sm);background:var(--teal-soft)}
+.adjust .pctl{margin:0}
+.adjust .pctl.timing{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px}
+.adjust .pctl.timing input{flex:1;width:100%;min-width:0;background:var(--surface);border-color:transparent}
+.adjust .pctl select,.adjust .mini{background:var(--surface);border-color:transparent}
+.adjust .mini:disabled{opacity:.4;cursor:default}
+.adjust .rmbtn{margin-left:auto;background:none;color:var(--bad-ink);font-weight:700;white-space:nowrap}
 .daysel{display:none}
-@media (max-width:720px),(hover:none),(pointer:coarse){.daysel{display:block}.rmbtn{margin-left:0}}
+@media (max-width:720px),(hover:none),(pointer:coarse){.daysel{display:block}.adjust .rmbtn{margin-left:0}}
 .daybtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .dropzone{border:1.5px dashed var(--line);border-radius:var(--r-sm);padding:18px 12px;text-align:center;color:var(--ink2);font-size:.85rem}
 
@@ -1460,7 +1472,7 @@ var dragId = null, planBusy = false, renderPending = false, adjOpen = {};
 var MODES = {scooter:'機車', walk:'步行', taxi:'計程車', car:'汽車', bike:'腳踏車', bus:'公車', train:'火車', hsr:'高鐵', other:'其他'};
 var MODE_ICON = {scooter:'🛵', walk:'🚶', taxi:'🚕', car:'🚗', bike:'🚲', bus:'🚌', train:'🚆', hsr:'🚄', other:'➜'};
 var STOP_KINDS = {transit:'車站／機場', lodging:'住宿', other:'其他'};
-var ADJ_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
+var ADJ_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>';
 var STOP_ICON = {transit:'🚉', lodging:'🏨', other:'📍'};
 var DIR_MODE = {scooter:'two-wheeler', walk:'walking', bike:'bicycling', bus:'transit', train:'transit', hsr:'transit', taxi:'driving', car:'driving', other:'driving'};
 function planPageOn(id){ return !planPageSel || planPageSel.indexOf(id) !== -1;}
@@ -1570,8 +1582,10 @@ function q(id){ var p = placeLike(id); return encodeURIComponent((p.name + ' ' +
 return 'https://www.google.com/maps/dir/?api=1&origin=' + q(a) + '&destination=' + q(b) + '&travelmode=' + (DIR_MODE[mode] || 'driving');
 }
 function timeHtml(c){
-if(c.t == null) return '<span class="tl-none" title="填開始時間，或在前一站填交通，這裡就會推算出時間">—</span>';
-return '<span class="t1' + (c.fixed? ' fixed': '') + '">' + (c.fixed? '': '約 ') + fmtHM(c.t) + '</span><span class="t2">' + (c.stay? '到 ' + (c.guess? '約 ': '') + fmtHM(c.end): '') + '</span>';
+// 停留時間：沒填的候選地點用預設值，加「約」跟自己填的分開
+var stay = c.stay? '<span class="t3">停' + (c.stayDefault? '約': '') + ' ' + c.stay + ' 分</span>': '';
+if(c.t == null) return '<span class="tl-none" title="填開始時間，或在前一站填交通，這裡就會推算出時間">—</span>' + stay;
+return '<span class="t1' + (c.fixed? ' fixed': '') + '">' + (c.fixed? '': '約 ') + fmtHM(c.t) + '</span>' + (c.stay? '<span class="t2">到 ' + (c.guess? '約 ': '') + fmtHM(c.end) + '</span>': '') + stay;
 }
 // 時間軸上的一站
 function dayItemHtml(it, idx, len, c){
@@ -1581,8 +1595,11 @@ var warn = '';
 if(c.late) warn += '<div class="tl-warn">⚠ 前站+路程可能遲到 ' + c.late + ' 分鐘</div>';
 else if(c.wait >= 15) warn += '<div class="tl-gap">中間有 ' + fmtMin(c.wait) + '空檔</div>';
 var open = !!adjOpen[id];
-var adjBtn = canEdit? '<button type="button" class="adjbtn' + (open? ' on': '') + '" data-adjtoggle="' + esc(id) + '" aria-expanded="' + open + '" aria-label="調整時間與順序" title="調整時間與順序">' + ADJ_SVG + '</button>': '';
-var head = '<div class="phead"><b>' + (pl.isStop? (STOP_ICON[pl.kind] || '📍') + ' ': '') + esc(pl.name) + '</b>' + adjBtn + '</div>' + (pl.isStop? '<span class="stopkind">' + esc(STOP_KINDS[pl.kind] || '') + '</span>': voteLine(id));
+// 可編輯時，時間軸那一格本身就是「調整時間與順序」的按鈕
+var rail = canEdit
+? '<button type="button" class="tl-time' + (open? ' on': '') + '" data-adjtoggle="' + esc(id) + '" aria-expanded="' + open + '" title="調整時間與順序">' + timeHtml(c) + '<span class="tl-adj">' + ADJ_SVG + '<em>' + (open? '收起': '調整') + '</em></span></button>'
+: '<div class="tl-time">' + timeHtml(c) + '</div>';
+var head = '<div class="phead"><b>' + (pl.isStop? (STOP_ICON[pl.kind] || '📍') + ' ': '') + esc(pl.name) + '</b></div>' + (pl.isStop? '<span class="stopkind">' + esc(STOP_KINDS[pl.kind] || '') + '</span>': voteLine(id));
 var memo = canEdit
 ? '<textarea class="memo" data-memo="' + esc(id) + '" rows="1" maxlength="500" placeholder="memo：為什麼排在這個時間、營業時間、注意事項" aria-label="memo：' + esc(pl.name) + '">' + esc(it.memo || '') + '</textarea>'
 : (it.memo? '<p class="memotxt">' + esc(it.memo) + '</p>': '');
@@ -1596,9 +1613,9 @@ var ctl = canEdit
 '<select class="daysel" data-moveto="' + esc(id) + '" aria-label="排到哪一天">' + dayOptions(it.day, !!pl.isStop) + '</select>' +
 '<button type="button" class="mini rmbtn" data-remove="' + esc(id) + '">移除</button></div></div>'
 : '';
-return '<div class="tl-item"><div class="tl-time">' + timeHtml(c) + '</div>' +
+return '<div class="tl-item">' + rail +
 '<div class="pcard' + (pl.isStop? ' stopcard': '') + '" data-pid="' + esc(id) + '"' + (canEdit? ' draggable="true"': '') + '>' +
-head + warn + placeInfoHtml(pl) + memo + ctl + '</div></div>';
+head + warn + placeInfoHtml(pl) + memo + '</div>' + ctl + '</div>';
 }
 function legRowHtml(a, b){
 var canEdit = !!(me && me.perms && me.perms.editPlan);
@@ -1678,12 +1695,19 @@ boardEl.addEventListener('focusout', function(){
 if(!renderPending) return;
 setTimeout(function(){ if(renderPending && !fieldFocused()) renderPlan();}, 0);
 });
+function confirmRemove(id){
+var p = placeLike(id);
+if(!p) return true;
+if(p.isStop) return window.confirm('把這個自訂地點從行程拿掉？（它的 memo 和交通會一起刪掉，可以從版本紀錄還原）');
+return window.confirm('把「' + p.name + '」從行程移除？（時間和 memo 會留著，之後排回來還在）');
+}
 function numOrNull(v){ v = String(v).trim(); return v === ''? null: Math.round(Number(v));}
 boardEl.addEventListener('change', function(e){
 var t = e.target, g = function(a){ return t.getAttribute && t.getAttribute(a);};
 var id = g('data-moveto');
 if(id){
-if(!t.value && placeLike(id) && placeLike(id).isStop && !window.confirm('把這個自訂地點從行程拿掉？（它的 memo 和交通會一起刪掉，可以從版本紀錄還原）')){ renderPlan(); return;}
+var inPlan = planData.items.some(function(x){ return x.placeId === id;});
+if(!t.value && inPlan && !confirmRemove(id)){ renderPlan(); return;}
 planMove(id, t.value? Number(t.value): null);
 return;
 }
@@ -1696,13 +1720,13 @@ var b = e.target.closest && e.target.closest('button,[data-up],[data-down]');
 if(!b) return;
 var a;
 if((a = b.getAttribute('data-adjtoggle'))){
-var panel = b.closest('.pcard').querySelector('.adjust');
+var panel = b.closest('.tl-item').querySelector('.adjust');
 var on = !!panel.hidden;
 panel.hidden = !on; b.classList.toggle('on', on); b.setAttribute('aria-expanded', on);
+b.querySelector('em').textContent = on? '收起': '調整';
 if(on) adjOpen[a] = true; else delete adjOpen[a];
 }else if((a = b.getAttribute('data-remove'))){
-var rp = placeLike(a);
-if(rp && rp.isStop && !window.confirm('把這個自訂地點從行程拿掉？（它的 memo 和交通會一起刪掉，可以從版本紀錄還原）')) return;
+if(!confirmRemove(a)) return;
 planMove(a, null);
 }else if((a = b.getAttribute('data-up') || b.getAttribute('data-down'))){
 var it = planData.items.filter(function(x){ return x.placeId === a;})[0];
